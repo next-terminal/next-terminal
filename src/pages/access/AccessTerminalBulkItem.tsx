@@ -7,6 +7,7 @@ import {useAccessSessionMutation} from '@/pages/access/hooks/use-access-session'
 import {Message, MessageTypeData} from '@/pages/access/Terminal';
 import {normalizeTerminalBackspace} from '@/pages/access/terminal-backspace';
 import {TerminalRuntime} from '@/pages/access/terminal/terminal-runtime';
+import {writeTerminalDisconnect} from '@/pages/access/terminal/terminal-disconnect';
 import {Popconfirm} from 'antd';
 import {clsx} from 'clsx';
 import {XIcon} from 'lucide-react';
@@ -51,23 +52,18 @@ const AccessTerminalBulkItem = ({assetId, securityToken, tabId, onClose}: Props)
                 sessionId: nextSession.id,
             });
             runtime.terminal.writeln(i18n.t('access.terminal.connecting'));
+            let opened = false;
             runtime.connect(`${baseWebSocketUrl()}/access/terminal?${params}`, {
-                onError: () => runtime.terminal.writeln(i18n.t('access.terminal.connection_error')),
+                onOpen: () => {
+                    opened = true;
+                },
                 onMessage: (event) => {
                     const message = Message.parse(event.data);
                     if (message.type === MessageTypeData) {
                         runtime.terminal.write(message.content);
                     }
                 },
-                onClose: (event) => {
-                    const reason = event.code === 3886 ? 'session timeout.' : 'session closed.';
-                    runtime.terminal.writeln('');
-                    runtime.terminal.writeln('');
-                    runtime.terminal.writeln(
-                        `\x1b[41m ${nextSession.protocol.toUpperCase()} \x1b[0m ${nextSession.assetName}: ${reason}`,
-                    );
-                    runtime.terminal.writeln('Press any key to reconnect');
-                },
+                onClose: (event) => writeTerminalDisconnect(runtime.terminal, nextSession, event.code, opened),
             });
         } catch (error) {
             if (runtimeRef.current === runtime) {

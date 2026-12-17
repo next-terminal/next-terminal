@@ -1,10 +1,19 @@
 import requests, {baseUrl} from "./core/requests";
 
+export interface ReleaseFeatures {
+    licenseRequest: boolean;
+    updateCheck: boolean;
+    geoIPUpdate: boolean;
+}
+
 export interface Branding {
+    licensePortalUrl?: string;
+    features?: ReleaseFeatures;
     copyright: string;
     name: string;
     version: string;
     icp: string;
+    publicSecurityFiling?: string;
     debug: boolean;
 }
 

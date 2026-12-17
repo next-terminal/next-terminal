@@ -39,6 +39,7 @@ const GuacamolePage = () => {
             return;
         }
         let cancelled = false;
+        setStatus(undefined);
         const runtime = new GuacamoleRuntime({
             container,
             displayContainer,
@@ -88,6 +89,7 @@ const GuacamolePage = () => {
             <RenderState
                 state={state}
                 status={status}
+                sessionId={sessionId}
                 tunnelState={tunnelState ?? Guacamole.Tunnel.State.CONNECTING}
                 overlay
             />

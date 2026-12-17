@@ -214,9 +214,9 @@ const FileEditor: React.FC<Props> = ({
                     type="text"
                     size="small"
                     icon={<Copy className="h-3 w-3"/>}
-                    onClick={() => {
-                        copy(activeFile.key);
-                        message.success(t('general.copy_success'));
+                    onClick={async () => {
+                        if (await copy(activeFile.key)) message.success(t('general.copy_success'));
+                        else message.error(t('general.copy_failed'));
                     }}
                 >
                     {t('fs.editor.copy_path')}

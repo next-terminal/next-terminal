@@ -42,9 +42,9 @@ const OidcClientPage = () => {
                     <div className="text-red-500 mt-2">{t('identity.oidc_client.created_copy_tip')}</div>
                 </div>,
                 okText: t('actions.copy'),
-                onOk: () => {
-                    copy(`Client ID: ${result.client.clientId}\nClient Secret: ${result.secret}`)
-                    message.success(t('general.copy_success'));
+                onOk: async () => {
+                    if (await copy(`Client ID: ${result.client.clientId}\nClient Secret: ${result.secret}`)) message.success(t('general.copy_success'));
+                    else message.error(t('general.copy_failed'));
                 }
             })
         }
@@ -93,9 +93,9 @@ const OidcClientPage = () => {
                     <div className="text-red-500 mt-2">{t('identity.oidc_client.new_secret_tip')}</div>
                 </div>,
                 okText: t('actions.copy'),
-                onOk: () => {
-                    copy(data.clientSecret)
-                    message.success(t('general.copy_success'));
+                onOk: async () => {
+                    if (await copy(data.clientSecret)) message.success(t('general.copy_success'));
+                    else message.error(t('general.copy_failed'));
                 }
             })
         }

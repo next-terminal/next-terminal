@@ -79,11 +79,11 @@ const UserPage = () => {
                     <div>{t('assets.password')}: {result.password}</div>
                 </div>,
                 okText: t('actions.copy'),
-                onOk: () => {
-                    copy(`${t('identity.user.nickname')}: ${result.nickname}
+                onOk: async () => {
+                    if (await copy(`${t('identity.user.nickname')}: ${result.nickname}
 ${t('gateways.username')}: ${result.username}
-${t('assets.password')}: ${result.password}`)
-                    message.success(t('general.copy_success'));
+${t('assets.password')}: ${result.password}`)) message.success(t('general.copy_success'));
+                    else message.error(t('general.copy_failed'));
                 }
             })
         }
@@ -111,9 +111,9 @@ ${t('assets.password')}: ${result.password}`)
                     <div>{t('identity.user.reset_password.new')}: {newPassword}</div>
                 </div>,
                 okText: t('actions.copy'),
-                onOk: () => {
-                    copy(newPassword)
-                    message.success(t('general.copy_success'));
+                onOk: async () => {
+                    if (await copy(newPassword)) message.success(t('general.copy_success'));
+                    else message.error(t('general.copy_failed'));
                 }
             })
         }

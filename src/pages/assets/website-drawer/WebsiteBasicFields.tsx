@@ -7,6 +7,7 @@ import ProFormTreeSelect from "@/components/ProFormTreeSelect";
 import websiteApi from "@/api/website-api";
 import LogoSelector from "@/pages/assets/components/LogoSelector";
 import QuerySelect from "@/components/QuerySelect";
+import {isValidWebsiteDomain} from "@/utils/website-domain";
 
 interface WebsiteBasicFieldsProps {
     showLogo?: boolean;
@@ -121,8 +122,23 @@ const WebsiteBasicFields: React.FC<WebsiteBasicFieldsProps> = ({
                 </Form.Item>
             )}
 
-            <Form.Item label={t('assets.domain')} name="domain" rules={[{required: true}]} extra={t('assets.domain_tip')}>
-                <Input placeholder="example.com"/>
+            <Form.Item
+                label={t('assets.domain')}
+                name="domains"
+                rules={[
+                    {required: true, type: 'array', min: 1},
+                    {
+                        validator: async (_, domains?: string[]) => {
+                            const invalid = domains?.find(domain => !isValidWebsiteDomain(domain));
+                            if (invalid !== undefined) {
+                                throw new Error(t('assets.invalid_website_domain', {domain: invalid}));
+                            }
+                        }
+                    }
+                ]}
+                extra={t('assets.domain_tip')}
+            >
+                <Select mode="tags" tokenSeparators={[',', ';', ' ']} placeholder="example.com, *.example.com"/>
             </Form.Item>
 
             <Form.Item label={t('assets.tags')} name="tags">

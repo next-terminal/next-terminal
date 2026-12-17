@@ -6,7 +6,6 @@ import {BugOutlined, ApiOutlined} from '@ant-design/icons';
 import {LaptopIcon, LogOutIcon, UserIcon} from 'lucide-react';
 import brandingApi from '@/api/branding-api.ts';
 import accountApi from '@/api/account-api.ts';
-import {canAccessAgentSettings} from '@/utils/agent-access';
 import {baseUrl} from '@/api/core/requests.ts';
 
 /**
@@ -21,8 +20,6 @@ export function useUserDropdownMenu() {
         queryFn: brandingApi.getBranding,
     });
 
-    const infoQuery = useQuery({queryKey: ['info'], queryFn: accountApi.getUserInfo});
-
     const dropMenus: MenuProps['items'] = [
         {
             key: 'my-asset',
@@ -34,11 +31,6 @@ export function useUserDropdownMenu() {
             icon: <UserIcon className={'h-4 w-4'}/>,
             label: <Link to={'/info'}>{t('account.profile')}</Link>
         },
-        ...((infoQuery.data?.apiKeyAccessEnabled || canAccessAgentSettings(infoQuery.data, 'PUT')) ? [{
-            key: 'agent-access',
-            icon: <ApiOutlined/>,
-            label: <Link to='/agent-access'>{t('agent_access.title')}</Link>,
-        }] : []),
         {
             key: 'openapi',
             icon: <ApiOutlined/>,

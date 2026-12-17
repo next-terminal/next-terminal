@@ -21,8 +21,8 @@ const ScheduledTaskRuntime = ({open, spec}: Props) => {
         <div className={''}>
             {query.isError && <div className={'text-red-500'}>Error: {query.error?.message}</div>}
             <div className={'space-y-1'}>
-                {query.data?.map((item: any) => {
-                    return <div key={item.id}>{item}</div>
+                {query.data?.map(item => {
+                    return <div key={item}>{item}</div>
                 })}
             </div>
         </div>

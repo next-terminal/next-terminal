@@ -15,7 +15,7 @@ export interface AICacheUsage {
     requestCount: number;
 }
 
-export type AIToolExecutionState = 'reviewing' | 'awaiting_approval' | 'running' | 'succeeded' | 'failed' | 'rejected' | 'cancelled' | 'timed_out' | 'needs_revision';
+export type AIToolExecutionState = 'reviewing' | 'awaiting_answer' | 'interrupted' | 'awaiting_approval' | 'running' | 'succeeded' | 'failed' | 'rejected' | 'cancelled' | 'timed_out' | 'needs_revision';
 
 export interface AIToolExecutionResult {
     output: string;
@@ -49,6 +49,8 @@ export interface AIToolExecution {
 
 export interface AIMessage {
     id: string;
+    clientMessageId?: string;
+    assistantToolCalls?: Array<{name: string}>;
     role: 'user' | 'assistant' | 'tool' | 'error' | 'tool_call' | 'tool_result';
     content?: string;
     reasoningContent?: string;
@@ -90,7 +92,7 @@ export interface AIModelOptions {
 }
 
 export type AIOutboundMessage = {
-    type: 'assistant_text' | 'assistant_reasoning' | 'tool_execution' | 'usage' | 'retrying' | 'done' | 'idle' | 'error' | 'user_message' | 'history_loaded' | 'conversation_created' | 'conversation_rewound';
+    type: 'assistant_text' | 'assistant_reasoning' | 'tool_execution' | 'usage' | 'retrying' | 'done' | 'idle' | 'error' | 'user_message' | 'history_loaded' | 'conversation_created' | 'conversation_rewound' | 'queued_message_updated' | 'queued_message_deleted' | 'queue_error';
     delta?: string;
     text?: string;
     execution?: AIToolExecution;
@@ -111,7 +113,10 @@ export type AIOutboundMessage = {
 };
 
 export type AIInboundMessage =
+    | {type: 'question_answer'; executionId: string; answer?: string; cancelled?: boolean}
     | {type: 'prompt'; text: string; model?: string; conversationId?: string; clientMessageId?: string; hostMentions?: Array<{hostId: string; hostName: string}>}
+    | {type: 'update_queued_message'; clientMessageId: string; text: string; hostMentions?: Array<{hostId: string; hostName: string}>}
+    | {type: 'delete_queued_message'; clientMessageId: string}
     | {type: 'send_now'; clientMessageId: string}
     | {type: 'retry_from_message'; text: string; model?: string; conversationId: string; messageId: string; clientMessageId?: string; hostMentions?: Array<{hostId: string; hostName: string}>}
     | {type: 'tool_decision'; executionId: string; decision: 'approve' | 'reject'; reason?: string; remember?: boolean}

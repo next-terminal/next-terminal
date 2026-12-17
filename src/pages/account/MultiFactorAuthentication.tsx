@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Button, Input, Modal, Result, Space, Spin, Typography} from "antd";
+import {useNTTheme} from "@/hook/use-theme";
+import {Button, ConfigProvider, Input, Modal, Result, Space, Spin, Typography} from "antd";
 import accountApi, {AuthType, VerificationChallenge} from "@/api/account-api";
 import {startAuthentication} from "@simplewebauthn/browser";
 import {useMutation, useQuery} from "@tanstack/react-query";
@@ -22,6 +23,7 @@ interface Error {
 
 const MultiFactorAuthentication = ({open, handleOk, handleCancel, forceReauth = false}: Props) => {
     const {t} = useTranslation();
+    const [theme] = useNTTheme();
 
     const openRef = useRef(open);
     openRef.current = open;
@@ -146,6 +148,7 @@ const MultiFactorAuthentication = ({open, handleOk, handleCancel, forceReauth = 
         onSuccess: challenge => {
             if (!openRef.current) return;
             setDeliveryChallenge(challenge);
+            setOtpKey(key => key + 1);
             setRetryUntil(Date.now() + challenge.retryAfter * 1000);
             setOtpValue('');
             setError(null);
@@ -160,8 +163,8 @@ const MultiFactorAuthentication = ({open, handleOk, handleCancel, forceReauth = 
 
     const handleOTPComplete = (value: string) => {
         setError(null);
-        if (value.length === 6 && !validateOTP.isPending) {
-            validateOTP.mutate(parseInt(value));
+        if (/^\d{6}$/.test(value) && !validateOTP.isPending) {
+            validateOTP.mutate(value);
         }
     };
 
@@ -323,7 +326,7 @@ const MultiFactorAuthentication = ({open, handleOk, handleCancel, forceReauth = 
             disabled={retrySeconds > 0 || verifyDeliveryCode.isPending}>
             {retrySeconds > 0 ? t('account.verification.resend_after', {seconds: retrySeconds}) : t('account.verification.send_code')}
         </Button>
-        {deliveryChallenge && <div><Input.OTP key={otpKey} length={6} value={otpValue}
+        {deliveryChallenge && <div><Input.OTP autoFocus key={otpKey} length={6} value={otpValue}
             disabled={verifyDeliveryCode.isPending || sendDeliveryCode.isPending}
             onChange={value => {setOtpValue(value); setError(null); if (/^\d{6}$/.test(value)) verifyDeliveryCode.mutate(value);}}/></div>}
         {renderError()}
@@ -394,21 +397,23 @@ const MultiFactorAuthentication = ({open, handleOk, handleCancel, forceReauth = 
     };
 
     return (
-        <Modal
-            title={t('account.mfa')}
-            open={open}
-            width={440}
-            mask={{closable: false}}
-            destroyOnHidden
-            footer={null}
-            onCancel={handleCancel}
-        >
-            <Spin description={t('account.mfa_authing')} spinning={loading}>
-                <div className="w-full py-4">
-                    {renderContent()}
-                </div>
-            </Spin>
-        </Modal>
+        <ConfigProvider theme={theme.isDark ? {algorithm: theme.algorithm} : undefined}>
+            <Modal
+                title={t('account.mfa')}
+                open={open}
+                width={440}
+                mask={{closable: false}}
+                destroyOnHidden
+                footer={null}
+                onCancel={handleCancel}
+            >
+                <Spin description={t('account.mfa_authing')} spinning={loading}>
+                    <div className="w-full py-4">
+                        {renderContent()}
+                    </div>
+                </Spin>
+            </Modal>
+        </ConfigProvider>
     );
 };
 

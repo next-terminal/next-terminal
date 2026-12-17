@@ -2,6 +2,38 @@ import {Api} from "./core/api";
 import requests from "@/api/core/requests";
 import qs from "qs";
 
+export interface RotationTask {
+    id: string;
+    status: 'pending' | 'running' | 'success' | 'partial' | 'failed' | 'review';
+    operator: string;
+    triggerType: 'manual' | 'scheduled';
+    createdAt: number;
+    total: number;
+    currentAsset: string;
+    currentAssetId: string;
+    phase?: string;
+    targets?: RotationTarget[];
+    attemptedIds?: string[];
+    policyId?: string;
+    scheduledAt?: number;
+    attempted: number;
+    results?: RotationResult[];
+    message?: string;
+}
+
+export interface RotationRequest {
+    scopeType: 'asset' | 'credential';
+    scopeIds: string[];
+    rotateType: 'password' | 'private-key';
+    keepOldKey: boolean;
+}
+
+export interface RotationOption {
+    id: string;
+    name: string;
+    type: RotationRequest['rotateType'];
+}
+
 export interface RotationPolicy {
     id: string;
     name: string;
@@ -31,6 +63,12 @@ export interface RotationLog {
     createdAt: number;
 }
 
+export interface RotationTarget {
+    assetId: string;
+    assetName: string;
+    credentialId?: string;
+}
+
 export interface RotationResult {
     assetId: string;
     assetName: string;
@@ -47,16 +85,23 @@ class CredentialRotationApi extends Api<RotationPolicy> {
         await requests.post<void>(`/${this.group}/${id}/change-status`, {enabled});
     }
 
-    rotateAssets = async (assetIds: string[], rotateType?: string) => {
-        return await requests.post('/admin/assets/rotate-credential', {
-            assetIds,
-            rotateType: rotateType || '',
-        }) as RotationResult[];
-    }
+    getOptions = (scope: RotationRequest['scopeType']) =>
+        requests.get<RotationOption[]>(`/admin/credential-rotation-tasks/options?scope=${scope}`);
 
-    rotateCredential = async (id: string) => {
-        return await requests.post(`/admin/credentials/${id}/rotate`) as RotationResult[];
-    }
+    previewTask = (request: RotationRequest) =>
+        requests.post<RotationTarget[]>('/admin/credential-rotation-tasks/preview', request);
+
+    createTask = (request: RotationRequest, targets: RotationTarget[]) =>
+        requests.post<RotationTask>('/admin/credential-rotation-tasks', {
+            ...request, targets,
+        });
+
+    getTasks = (page: number) =>
+        requests.get<{items: RotationTask[] | null; total: number; pageSize: number}>(
+            `/admin/credential-rotation-tasks?page=${page}`, {errorMode: 'local'});
+
+    getTask = (id: string) =>
+        requests.get<RotationTask>(`/admin/credential-rotation-tasks/${id}`, {errorMode: 'local'});
 
     getLogPaging = async (params: {}) => {
         return await requests.get(`/admin/credential-rotation-logs/paging?${qs.stringify(params)}`) as any;

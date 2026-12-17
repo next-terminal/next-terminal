@@ -65,14 +65,6 @@ useState
 import { useTranslation } from "react-i18next";
 import {MOBILE_TOOL_DRAWER_SIZE, MOBILE_TOOL_DRAWER_STYLES} from "@/pages/access/terminal-tool-drawer";
 
-declare module 'react' {
-    interface InputHTMLAttributes<T> extends HTMLAttributes<T> {
-        // extends React's HTMLAttributes
-        directory?: string;
-        webkitdirectory?: string;
-    }
-}
-
 export interface FileSystem {
     changeDir(s: string): void
 }
@@ -476,7 +468,7 @@ const FileSystemPage = forwardRef<FileSystem, Props>(({
                 if (name.length > 24) {
                     name = name.substring(0, 24) + '...'
                 }
-                return <Space size={'small'}>
+                return <Space size={'small'} className={file.name.startsWith('.') ? 'opacity-50' : undefined}>
                     {renderFileIcon(file)}<Tooltip title={file.name}>{name}</Tooltip>
                 </Space>
             },
@@ -804,7 +796,6 @@ const FileSystemPage = forwardRef<FileSystem, Props>(({
                                                handleUploadDir(files, fsId);
                                                e.target.value = '';
                                            }}
-                                           directory=""
                                            webkitdirectory=""
                                            multiple
                                     />

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {buildAIMessageRows} from '../src/pages/ai/aiMessagePresentation.ts';
+import {buildAIMessageRows, formatTaskDetails, toolHostLabel} from '../src/pages/ai/aiMessagePresentation.ts';
 
 const user = {id: 'u1', kind: 'user', text: '检查服务'};
 const tool = {id: 't1', kind: 'tool', execution: {name: 'terminal_execute', state: 'succeeded'}};
@@ -42,4 +42,14 @@ test('已接收的新消息开始新轮次；详细模式保留原始消息', ()
     assert.equal(rows[1].status, 'completed');
     assert.equal(rows[4].status, 'running');
     assert.equal(buildAIMessageRows(items, 'detailed', true), items);
+});
+
+test('终端仅隐藏当前资产，全局和跨资产操作保留目标', () => {
+    const first = {hostId: 'a', hostName: '主机 A', content: '检查服务'};
+    const second = {hostId: 'b', content: '检查备份'};
+    assert.equal(toolHostLabel(first, 'a'), '');
+    assert.equal(toolHostLabel(first), '主机 A');
+    assert.equal(toolHostLabel(second, 'a'), 'b');
+    assert.deepEqual(JSON.parse(formatTaskDetails([first, second], 'a')), [{content: first.content}, second]);
+    assert.deepEqual(JSON.parse(formatTaskDetails([first, second])), [first, second]);
 });

@@ -37,10 +37,31 @@ export interface WebsiteResponseModifyRule {
     };
 }
 
+export interface WebsitePublicRuleGroup {
+    name?: string;
+    ip?: string;
+    ipSetIds?: string[];
+    countries?: string[];
+    provinces?: string[];
+    cities?: string[];
+    headerWhitelist?: string[];
+    pathWhitelist?: string[];
+}
+
+export interface WebsiteRequestRule {
+    path: string;
+    methods?: string[];
+    action: 'redirect' | 'respond';
+    status: number;
+    targetPath?: string;
+    contentType?: 'text/plain' | 'application/json';
+    body?: string;
+}
+
 export interface WebsiteFormData {
     id?: string;
     name: string;
-    domain: string;
+    domains: string[];
     entrance?: string;
     enabled: boolean;
     scheme: string;
@@ -70,22 +91,17 @@ export interface WebsiteFormData {
         certId?: string;
     };
     public?: {
+        ruleGroups?: WebsitePublicRuleGroup[];
         enabled: boolean;
         expiredAt?: number | Dayjs;
-        ip?: string;
-		ipSetIds?: string[];
         password?: string;
         timeLimit?: boolean;
-        countries?: string[];
-        provinces?: string[];
-        cities?: string[];
-        headerWhitelist?: string[];
-        pathWhitelist?: string[];
     };
     tempAllow?: {
         enabled: boolean;
         durationMinutes?: number;
         autoRenew?: boolean;
     };
+    requestRules?: WebsiteRequestRule[];
     modifyRules?: WebsiteResponseModifyRule[];
 }

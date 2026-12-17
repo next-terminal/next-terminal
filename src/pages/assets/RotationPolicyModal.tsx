@@ -1,10 +1,7 @@
 import {useQuery} from '@tanstack/react-query';
 import {useTranslation} from 'react-i18next';
 import {Modal, Form, Input, Select, InputNumber, Switch, Radio, Row, Col, Alert, Space} from 'antd';
-import assetApi from '@/api/asset-api';
-import credentialApi from '@/api/credential-api';
 import credentialRotationApi, {RotationPolicy} from '@/api/credential-rotation-api';
-import ProFormTreeSelect from '@/components/ProFormTreeSelect';
 import {useFormRequest} from '@/hook/use-antd-form-query';
 
 const RotationPolicyModal = ({
@@ -26,9 +23,9 @@ const RotationPolicyModal = ({
     const scopeType = Form.useWatch('scopeType', form);
     const rotateType = Form.useWatch('rotateType', form);
 
-    const {data: credentials = []} = useQuery({
-        queryKey: ['rotation-policy-credentials'],
-        queryFn: () => credentialApi.getAll(),
+    const {data: options = []} = useQuery({
+        queryKey: ['rotation-options', scopeType],
+        queryFn: () => credentialRotationApi.getOptions(scopeType ?? 'asset'),
         enabled: open,
     });
 
@@ -79,7 +76,7 @@ const RotationPolicyModal = ({
                 </Col>
                 <Col span={12}>
                     <Form.Item label={t('assets.rotation.type_label')} name={'rotateType'} required={true}>
-                        <Select options={[
+                        <Select onChange={() => form.setFieldValue('scopeIds', [])} options={[
                             {label: t('assets.rotation.type.password'), value: 'password'},
                             {label: t('assets.rotation.type.private_key'), value: 'private-key'},
                         ]}/>
@@ -104,50 +101,21 @@ const RotationPolicyModal = ({
 
             <Form.Item label={t('assets.rotation.scope')} name={'scopeType'} required={true}>
                 <Radio.Group onChange={() => form.setFieldValue('scopeIds', [])} options={[
-                    {label: t('menus.resource.submenus.asset'), value: 'asset'},
-                    {label: t('menus.resource.submenus.credential'), value: 'credential'},
+                    {label: t('assets.rotation.local_account'), value: 'asset'},
+                    {label: t('assets.rotation.shared_credential'), value: 'credential'},
                 ]}/>
             </Form.Item>
 
-            {scopeType === 'asset' && <ProFormTreeSelect
-                label={t('menus.resource.submenus.asset')}
+            <Form.Item
+                label={t('assets.rotation.targets')}
                 name={'scopeIds'}
-                extra={t('assets.rotation.scope_empty_tip')}
-                queryKey={['rotation-policy-assets']}
-                fieldProps={{
-                    multiple: true,
-                    showSearch: true,
-                    treeDefaultExpandAll: true,
-                }}
-                request={async () => {
-                    const items = await assetApi.tree('ssh');
-                    const map = (item: any) => {
-                        item.value = item.key;
-                        if (item.children) {
-                            item.children.forEach(map);
-                        } else {
-                            item.title = item.title + ' (' + item.extra?.network + ')';
-                        }
-                    };
-                    items.forEach(map);
-                    return items;
-                }}
-            />}
-
-            {scopeType === 'credential' && <Form.Item
-                label={t('menus.resource.submenus.credential')}
-                name={'scopeIds'}
-                rules={[{required: true}]}
+                extra={scopeType === 'asset' ? t('assets.rotation.local_scope_empty') : undefined}
+                rules={[{required: scopeType === 'credential'}]}
             >
-                <Select
-                    mode="multiple"
-                    showSearch={{optionFilterProp: 'label'}}
-                    options={credentials.map((item) => ({
-                        label: `${item.name} (${item.username})`,
-                        value: item.id,
-                    }))}
-                />
-            </Form.Item>}
+                <Select mode="multiple" showSearch={{optionFilterProp: 'label'}}
+                    options={options.filter(option => option.type === rotateType)
+                        .map(option => ({value: option.id, label: option.name}))}/>
+            </Form.Item>
 
             {rotateType === 'password' && <Row gutter={16}>
                 <Col span={12}>

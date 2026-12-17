@@ -48,7 +48,7 @@ const collectNames = (nodes: TreeDataNode[], names: Record<string, string> = {},
 };
 
 const AccessRequestPage = () => {
-    const {t} = useTranslation();
+    const {t, i18n} = useTranslation();
     const {message} = App.useApp();
     const [detailId, setDetailId] = useState<string>();
     const [scopeForm] = Form.useForm<AccessRequestScope>();
@@ -233,9 +233,29 @@ const AccessRequestPage = () => {
             ) : '-',
         },
         {
-            title: t('access_request.duration_minutes'),
+            title: t('access_request.duration'),
             dataIndex: 'durationMinutes',
             width: 150,
+            render: (value: number) => {
+                if (!Number.isFinite(value) || value < 0) {
+                    return '-';
+                }
+
+                const units = [
+                    {unit: 'day', amount: Math.floor(value / 1440)},
+                    {unit: 'hour', amount: Math.floor((value % 1440) / 60)},
+                    {unit: 'minute', amount: value % 60},
+                ];
+
+                return units
+                    .filter(({unit, amount}) => amount > 0 || (value === 0 && unit === 'minute'))
+                    .map(({unit, amount}) => new Intl.NumberFormat(i18n.resolvedLanguage, {
+                        style: 'unit',
+                        unit,
+                        unitDisplay: 'long',
+                    }).format(amount))
+                    .join(' ');
+            },
         },
         {
             title: t('access_request.start_at_label'),

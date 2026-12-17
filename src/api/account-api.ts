@@ -25,12 +25,15 @@ export interface OAuthScope {
 
 export interface OAuthConsentPageData {
     name: string;
-    callback: string;
+    callback?: string;
+    userCode?: string;
     scopes: OAuthScope[];
 }
 
 export interface OAuthConsentResult {
-    redirectUrl: string;
+    redirectUrl?: string;
+    completed?: boolean;
+    approved?: boolean;
 }
 
 export interface AccessTokenCreateResult {
@@ -410,8 +413,8 @@ class AccountApi {
         return data['token'];
     }
 
-    generateSecurityTokenByMfa = async (passcode: number) => {
-        let data = await requests.post(`/${this.group}/security-token/mfa?passcode=${passcode}`, undefined, {
+    generateSecurityTokenByMfa = async (passcode: string) => {
+        let data = await requests.post(`/${this.group}/security-token/mfa?passcode=${encodeURIComponent(passcode)}`, undefined, {
             errorMode: 'local',
         });
         return data['token'];

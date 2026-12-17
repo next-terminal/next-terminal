@@ -54,6 +54,12 @@ const LoginPage = () => {
         queryFn: brandingApi.getBranding,
     });
 
+    const publicSecurityFiling = brandingQuery.data?.publicSecurityFiling?.trim();
+    const publicSecurityFilingCode = publicSecurityFiling?.replace(/\D/g, '');
+    const publicSecurityFilingUrl = publicSecurityFilingCode
+        ? `https://beian.mps.gov.cn/#/query/webSearch?code=${publicSecurityFilingCode}`
+        : undefined;
+
     let queryLoginStatus = useQuery({
         queryKey: ['login-status'],
         queryFn: accountApi.getLoginStatus,
@@ -414,9 +420,18 @@ const LoginPage = () => {
                         />
                     </div>
 
-                    <div className={'absolute bottom-12 text-blue-500'}>
-                        <a href="https://beian.miit.gov.cn" rel="noopener" target="_blank">{brandingQuery.data?.icp}</a>
-                    </div>
+                    {(brandingQuery.data?.icp || publicSecurityFiling) && (
+                        <div className="absolute bottom-12 left-0 right-0 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 text-center text-sm text-blue-500 break-all">
+                            {brandingQuery.data?.icp && (
+                                <a href="https://beian.miit.gov.cn" rel="noopener noreferrer" target="_blank">{brandingQuery.data.icp}</a>
+                            )}
+                            {publicSecurityFiling && (
+                                publicSecurityFilingUrl ? (
+                                    <a href={publicSecurityFilingUrl} rel="noopener noreferrer" target="_blank">{publicSecurityFiling}</a>
+                                ) : <span className="text-foreground/60">{publicSecurityFiling}</span>
+                            )}
+                        </div>
+                    )}
                 </div>
             </ConfigProvider>
         </StyleProvider>

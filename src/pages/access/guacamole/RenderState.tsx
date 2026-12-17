@@ -16,6 +16,7 @@ export enum GuacamoleState {
 interface RenderStateProps {
     state?: GuacamoleState;
     status?: GuacamoleStatus;
+    sessionId?: string;
     tunnelState: Guacamole.Tunnel.State;
     onReconnect?: () => void;
     className?: string;
@@ -43,6 +44,7 @@ const LoadingState: React.FC<{ stateText: string; tunnelText?: string }> = ({sta
 const RenderState: React.FC<RenderStateProps> = ({
     state,
     status,
+    sessionId,
     tunnelState,
     onReconnect,
     className = '',
@@ -78,10 +80,10 @@ const RenderState: React.FC<RenderStateProps> = ({
         tunnelState === Guacamole.Tunnel.State.CLOSED;
 
     // 判断是否需要显示错误
-    const shouldShowError = (status?.code && status.code > 0) || isDisconnected;
+    const shouldShowError = isDisconnected || Boolean(status?.code || status?.message?.trim());
 
     // 如果已连接且状态正常，不显示任何内容
-    if (isConnected) {
+    if (isConnected && !shouldShowError) {
         return null;
     }
 
@@ -89,11 +91,7 @@ const RenderState: React.FC<RenderStateProps> = ({
     const renderContent = () => {
         // 显示错误提示
         if (shouldShowError) {
-            const displayStatus = status || {
-                code: -1,
-                message: t('guacamole.state.disconnected'),
-            };
-            return <ErrorAlert status={displayStatus} onReconnect={onReconnect}/>;
+            return <ErrorAlert status={status} sessionId={sessionId} onReconnect={onReconnect}/>;
         }
 
         // 显示加载状态

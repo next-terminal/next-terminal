@@ -82,19 +82,19 @@ const AgentGatewayRegister = ({
                     <div className={'font-medium mt-4'}>{t('gateways.install_manual')}</div>
                     <div>1. {t('gateways.download_binary')}</div>
                     <div className={'flex items-center gap-2'}>
-                        <a href={`${baseUrl()}/agent/downloads/nt-tunnel-linux-amd64`}>amd64</a>
-                        <a href={`${baseUrl()}/agent/downloads/nt-tunnel-linux-arm64`}>arm64</a>
+                        <a href={`${baseUrl()}/agent/downloads/security-gateway-linux-amd64`}>amd64</a>
+                        <a href={`${baseUrl()}/agent/downloads/security-gateway-linux-arm64`}>arm64</a>
                     </div>
                     <div>2. {t('gateways.install_step_rename')}</div>
                     <div className={clsx('bg-slate-200 p-4 rounded', 'dark:bg-slate-700')}>
                         <Paragraph copyable={true} style={{margin: 0}}>
-                            {`mv nt-tunnel-linux-amd64 nt-tunnel && chmod +x nt-tunnel`}
+                            {`mv security-gateway-linux-amd64 security-gateway && chmod +x security-gateway`}
                         </Paragraph>
                     </div>
                     <div>3. {t('gateways.install_step_register')}</div>
                     <div className={clsx('bg-slate-200 p-4 rounded', 'dark:bg-slate-700')}>
                         <Paragraph copyable={true} style={{margin: 0}}>
-                            {`sudo ./nt-tunnel register --endpoint ${param.endpoint} --token ${param.token} --yes`}
+                            {`sudo ./security-gateway register --endpoint ${param.endpoint} --token ${param.token} --yes`}
                         </Paragraph>
                     </div>
                 </div>;
@@ -102,18 +102,18 @@ const AgentGatewayRegister = ({
                 return <div className={'space-y-2'}>
                     <div>1. {t('gateways.download_binary')}</div>
                     <div>
-                        <a href={`${baseUrl()}/agent/downloads/nt-tunnel-windows-amd64.exe`}>amd64</a>
+                        <a href={`${baseUrl()}/agent/downloads/security-gateway-windows-amd64.exe`}>amd64</a>
                     </div>
                     <div>2. {t('gateways.install_step_rename_windows')}</div>
                     <div className={clsx('bg-slate-200 p-4 rounded', 'dark:bg-slate-700')}>
                         <Paragraph copyable={true} style={{margin: 0}}>
-                            {`ren nt-tunnel-windows-amd64.exe nt-tunnel.exe`}
+                            {`ren security-gateway-windows-amd64.exe security-gateway.exe`}
                         </Paragraph>
                     </div>
                     <div>3. {t('gateways.install_step_register_admin')}</div>
                     <div className={clsx('bg-slate-200 p-4 rounded', 'dark:bg-slate-700')}>
                         <Paragraph copyable={true} style={{margin: 0}}>
-                            {`nt-tunnel.exe register --endpoint ${param.endpoint} --token ${param.token} --yes`}
+                            {`security-gateway.exe register --endpoint ${param.endpoint} --token ${param.token} --yes`}
                         </Paragraph>
                     </div>
                     <div className={'text-sm text-gray-500 dark:text-gray-400'}>
@@ -131,19 +131,19 @@ const AgentGatewayRegister = ({
                     <div className={'font-medium mt-4'}>{t('gateways.install_manual')}</div>
                     <div>1. {t('gateways.download_binary')}</div>
                     <div className={'flex items-center gap-2'}>
-                        <a href={`${baseUrl()}/agent/downloads/nt-tunnel-darwin-arm64`}>arm64</a>
-                        <a href={`${baseUrl()}/agent/downloads/nt-tunnel-darwin-amd64`}>amd64</a>
+                        <a href={`${baseUrl()}/agent/downloads/security-gateway-darwin-arm64`}>arm64</a>
+                        <a href={`${baseUrl()}/agent/downloads/security-gateway-darwin-amd64`}>amd64</a>
                     </div>
                     <div>2. {t('gateways.install_step_rename')}</div>
                     <div className={clsx('bg-slate-200 p-4 rounded', 'dark:bg-slate-700')}>
                         <Paragraph copyable={true} style={{margin: 0}}>
-                            {`mv nt-tunnel-darwin-arm64 nt-tunnel && chmod +x nt-tunnel`}
+                            {`mv security-gateway-darwin-arm64 security-gateway && chmod +x security-gateway`}
                         </Paragraph>
                     </div>
                     <div>3. {t('gateways.install_step_register')}</div>
                     <div className={clsx('bg-slate-200 p-4 rounded', 'dark:bg-slate-700')}>
                         <Paragraph copyable={true} style={{margin: 0}}>
-                            {`sudo ./nt-tunnel register --endpoint ${param.endpoint} --token ${param.token} --yes`}
+                            {`sudo ./security-gateway register --endpoint ${param.endpoint} --token ${param.token} --yes`}
                         </Paragraph>
                     </div>
                     <div className={'text-sm text-gray-500 dark:text-gray-400'}>

@@ -61,12 +61,15 @@ const SessionSharerModal = ({ open, onClose, sessionId }: Props) => {
     return new URL(sharer.url, window.location.origin).toString();
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!license.hasPremiumFeatures()) {
       return;
     }
 
-    copy(renderURL());
+    if (!await copy(renderURL())) {
+      message.error(t('general.copy_failed'));
+      return;
+    }
     message.success(t('general.copy_success'));
     onClose();
   };

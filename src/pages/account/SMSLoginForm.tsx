@@ -1,5 +1,5 @@
 import {getLocalizedErrorMessage} from '@/api/core/api-error';
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useMutation} from '@tanstack/react-query';
 import {Alert, Button, Form, Input, Space} from 'antd';
 import type {InputRef} from 'antd';
@@ -12,7 +12,6 @@ type Fields = {phone: string; code: string};
 const SMSLoginForm = ({onSuccess}: {onSuccess: (result: LoginResult) => void}) => {
     const {t} = useTranslation();
     const [form] = Form.useForm<Fields>();
-    const phoneInput = useRef<InputRef>(null);
     const codeInput = useRef<InputRef>(null);
     const [captchaOpen, setCaptchaOpen] = useState(false);
     const [sendPhone, setSendPhone] = useState('');
@@ -28,6 +27,9 @@ const SMSLoginForm = ({onSuccess}: {onSuccess: (result: LoginResult) => void}) =
             setCaptchaOpen(false);
         },
     });
+    useEffect(() => {
+        if (challenge && !send.isPending && !captchaOpen) codeInput.current?.focus();
+    }, [challenge, send.isPending, captchaOpen]);
     const login = useMutation({mutationFn: accountApi.loginBySMS, onSuccess});
     const openCaptcha = async () => {
         if (countdown > 0 || send.isPending || login.isPending) return;
@@ -54,7 +56,7 @@ const SMSLoginForm = ({onSuccess}: {onSuccess: (result: LoginResult) => void}) =
                     transform: value => value?.trim(),
                     message: t('account.verification.phone_format'),
                 }]}>
-                <Input ref={phoneInput} size="large" inputMode="tel" autoComplete="tel" placeholder={t('account.login.sms.phone_placeholder')}/>
+                <Input autoFocus size="large" inputMode="tel" autoComplete="tel" placeholder={t('account.login.sms.phone_placeholder')}/>
             </Form.Item>
             <Form.Item label={t('account.login.sms.code')} required>
                 <Space.Compact className="w-full">

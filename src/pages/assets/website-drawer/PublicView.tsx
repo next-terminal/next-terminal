@@ -1,11 +1,14 @@
 import React from 'react';
-import {Checkbox, DatePicker, Form, Input, Select, Switch} from "antd";
+import {Alert, Button, Checkbox, ConfigProvider, DatePicker, Form, Input, Switch} from "antd";
 import {useTranslation} from "react-i18next";
 import dayjs, {Dayjs} from "dayjs";
-import Disabled from "@/components/Disabled";
 import ipSetApi from "@/api/ip-set-api";
 import {useQuery} from "@tanstack/react-query";
-import StringListInput from "@/components/StringListInput";
+import PublicRuleGroupFields from "./PublicRuleGroupFields";
+
+import {DeleteOutlined, PlusOutlined} from "@ant-design/icons";
+import {hasPublicGroupConditions, hasPublicGroupGeo} from "./utils";
+import type {WebsitePublicRuleGroup} from "./types";
 
 interface PublicViewProps {
     hasPremiumFeatures: boolean;
@@ -16,6 +19,9 @@ const PublicView: React.FC<PublicViewProps> = ({hasPremiumFeatures}) => {
     const form = Form.useFormInstance();
     const publicEnabled = Form.useWatch(['public', 'enabled'], form);
     const timeLimit = Form.useWatch(['public', 'timeLimit'], form);
+    const groups: WebsitePublicRuleGroup[] = Form.useWatch(['public', 'ruleGroups'], form) || [];
+    const password = Form.useWatch(['public', 'password'], form);
+    const rulesLocked = !hasPremiumFeatures && groups.some(hasPublicGroupGeo);
 
     const disabledDate = (current: Dayjs) => {
         return current && current < dayjs();
@@ -27,8 +33,10 @@ const PublicView: React.FC<PublicViewProps> = ({hasPremiumFeatures}) => {
         }
     };
 
-    const tagSeparators = [',', '，'];
-	const ipSetsQuery = useQuery({queryKey: ['ip-set-options'], queryFn: ipSetApi.options});
+    const ipSetsQuery = useQuery({queryKey: ['ip-set-options'], queryFn: ipSetApi.options});
+    const unavailableGroups = ipSetsQuery.isSuccess ? groups.flatMap((group, index) =>
+        group.ipSetIds?.some(id => !ipSetsQuery.data.some(item => item.id === id && item.enabled)) ? [index + 1] : []
+    ) : [];
 
     return <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-4 rounded-lg border border-gray-200 px-4 py-3 dark:border-gray-700">
@@ -62,67 +70,6 @@ const PublicView: React.FC<PublicViewProps> = ({hasPremiumFeatures}) => {
 
                 <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
                     <div className="mb-4">
-                        <div className="font-medium">{t('assets.public_access_rules')}</div>
-                        <div className="mt-1 text-xs text-gray-500">{t('assets.public_rule_relation_tip')}</div>
-                    </div>
-
-                    <Form.Item label={t('assets.limit_ip')} name={['public', 'ip']} extra={t('assets.limit_ip_tip')}>
-                        <Input.TextArea
-                            autoSize={{minRows: 3, maxRows: 8}}
-                            placeholder={"192.168.1.0/24\n10.0.0.1\n172.16.0.1-172.16.0.255"}/>
-                    </Form.Item>
-					<Form.Item label={t('ip_set.reference')} name={['public', 'ipSetIds']} extra={t('ip_set.reference_tip')}>
-						<Select mode="multiple" loading={ipSetsQuery.isLoading} options={(ipSetsQuery.data || []).filter(item => item.enabled).map(item => ({value: item.id, label: item.name}))}/>
-					</Form.Item>
-                    <Disabled feature="website_geo" compact disabled={!hasPremiumFeatures}>
-                        <div className="mb-6">
-                            <div className="mb-2 text-sm">{t('assets.public_geo_rules')}</div>
-                            <div className="mb-3 text-xs text-gray-500">{t('assets.public_geo_rules_tip')}</div>
-                            <div className="rounded-lg border border-gray-200 bg-gray-50/60 p-4 dark:border-gray-700 dark:bg-gray-800/30">
-                                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                                    <Form.Item label={t('assets.limit_country')} name={['public', 'countries']}
-                                               style={{marginBottom: 0}}>
-                                        <Select
-                                            mode='tags'
-                                            tokenSeparators={tagSeparators}
-                                            placeholder={t('assets.limit_country_placeholder')}/>
-                                    </Form.Item>
-                                    <Form.Item label={t('assets.limit_province')} name={['public', 'provinces']}
-                                               style={{marginBottom: 0}}>
-                                        <Select
-                                            mode='tags'
-                                            tokenSeparators={tagSeparators}
-                                            placeholder={t('assets.limit_province_placeholder')}/>
-                                    </Form.Item>
-                                    <Form.Item label={t('assets.limit_city')} name={['public', 'cities']}
-                                               style={{marginBottom: 0}}>
-                                        <Select
-                                            mode='tags'
-                                            tokenSeparators={tagSeparators}
-                                            placeholder={t('assets.limit_city_placeholder')}/>
-                                    </Form.Item>
-                                </div>
-                            </div>
-                        </div>
-                    </Disabled>
-                    <div className="flex flex-col gap-3">
-                        <StringListInput
-                            name={['public', 'headerWhitelist']}
-                            label={t('assets.public_header_whitelist')}
-                            extra={t('assets.public_header_whitelist_tip')}
-                            placeholder={t('assets.public_header_whitelist_placeholder')}
-                        />
-                        <StringListInput
-                            name={['public', 'pathWhitelist']}
-                            label={t('assets.public_path_whitelist')}
-                            extra={t('assets.public_path_whitelist_tip')}
-                            placeholder={t('assets.public_path_whitelist_placeholder')}
-                        />
-                    </div>
-                </div>
-
-                <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-                    <div className="mb-4">
                         <div className="font-medium">{t('assets.public_password_access')}</div>
                         <div className="mt-1 text-xs text-gray-500">{t('assets.public_password_access_tip')}</div>
                     </div>
@@ -134,6 +81,53 @@ const PublicView: React.FC<PublicViewProps> = ({hasPremiumFeatures}) => {
                             spellCheck={false}
                             placeholder={t('assets.public_password_placeholder')}/>
                     </Form.Item>
+                </div>
+
+                <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+                    <div className="mb-4">
+                        <div className="font-medium">{t('assets.public_access_rules')}</div>
+                        <div className="mt-1 text-xs text-gray-500">{t('assets.public_rule_relation_tip')}</div>
+                    </div>
+
+                    {rulesLocked && <div className="mb-4"><Alert type="info" showIcon title={t('assets.public_groups_locked')}/></div>}
+                    {unavailableGroups.length > 0 && <div className="mb-4"><Alert type="warning" showIcon
+                        title={t('assets.public_groups_ip_unavailable', {groups: unavailableGroups.join(', ')})}/></div>}
+                    <ConfigProvider componentDisabled={rulesLocked}>
+                        <Form.List name={['public', 'ruleGroups']} rules={[{
+                            validator: async (_, value: WebsitePublicRuleGroup[] = []) => {
+                                if (value.length > 50) throw new Error(t('assets.public_groups_limit'));
+                                if (value.some(group => !hasPublicGroupConditions(group))) {
+                                    throw new Error(t('assets.public_group_empty'));
+                                }
+                            }
+                        }]}>
+                            {(fields, {add, remove}, {errors}) => <div className="flex flex-col gap-4">
+                                {fields.map(field => <React.Fragment key={field.key}>
+                                    {field.name > 0 && <div className="text-center font-medium text-blue-600">{t('assets.public_group_or')}</div>}
+                                    <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+                                        <div className="mb-3 flex items-center justify-between gap-3">
+                                            <div className="font-medium">{t('assets.public_group_title', {index: field.name + 1})}</div>
+                                            <Button type="text" danger disabled={rulesLocked} icon={<DeleteOutlined/>}
+                                                aria-label={t('assets.public_group_delete', {index: field.name + 1})}
+                                                onClick={() => remove(field.name)}/>
+                                        </div>
+                                        <Form.Item name={[field.name, 'name']} label={t('assets.public_group_name')}>
+                                            <Input maxLength={100} placeholder={t('assets.public_group_name_placeholder')}/>
+                                        </Form.Item>
+                                        <div className="mb-4 text-xs text-gray-500">{t('assets.public_group_and')}</div>
+                                        <PublicRuleGroupFields index={field.name} group={groups[field.name] || {}}
+                                            hasPremiumFeatures={hasPremiumFeatures} ipSets={ipSetsQuery.data || []}
+                                            ipSetsLoading={ipSetsQuery.isLoading}/>
+                                    </div>
+                                </React.Fragment>)}
+                                <Form.ErrorList errors={errors}/>
+                                <Button type="dashed" block icon={<PlusOutlined/>} disabled={rulesLocked || fields.length >= 50}
+                                    onClick={() => add({})}>{t('assets.public_group_add')}</Button>
+                            </div>}
+                        </Form.List>
+                    </ConfigProvider>
+                    {groups.length === 0 && !password && <div className="mt-4"><Alert type="warning" showIcon title={t('assets.public_anonymous_warning')}/></div>}
+
                 </div>
             </div>
         )}

@@ -21,6 +21,7 @@ const GuacdMonitor = () => {
         if (!container || !displayContainer) {
             return;
         }
+        setStatus(undefined);
         const runtime = new GuacamoleRuntime({
             container,
             displayContainer,
@@ -42,6 +43,7 @@ const GuacdMonitor = () => {
             <RenderState
                 state={state}
                 status={status}
+                sessionId={sessionId}
                 tunnelState={tunnelState ?? Guacamole.Tunnel.State.CONNECTING}
                 overlay
             />

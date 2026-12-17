@@ -1,6 +1,9 @@
 import type {TFunction} from 'i18next';
 
 const fixedMessages: Record<string, string> = {
+    'rotation interrupted; verify remote and stored credentials': 'assets.rotation.task_interrupted',
+    'rotation targets changed; preview them again': 'assets.rotation.task_targets_changed',
+    'rotation target was not processed': 'assets.rotation.task_status.skipped',
     'only SSH assets are supported': 'assets.rotation.messages.only_ssh',
     'account type does not match rotation type': 'assets.rotation.messages.account_type_mismatch',
     'rotation aborted': 'assets.rotation.messages.aborted',

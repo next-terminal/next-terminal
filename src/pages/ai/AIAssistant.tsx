@@ -11,6 +11,7 @@ import {
     Modal,
     Popconfirm,
     Popover,
+    Radio,
     Select,
     Spin,
     Tooltip,
@@ -23,7 +24,7 @@ import {Virtuoso, type VirtuosoHandle} from 'react-virtuoso';
 import './AIAssistant.css';
 import {useAIPreferences, type AIDisplayLevel} from '@/api/ai-preferences-api';
 import AIPreferencesModal from './AIPreferencesModal';
-import {buildAIMessageRows, type AIProcessRow} from './aiMessagePresentation';
+import {buildAIMessageRows, formatTaskDetails, isSettledAIProcess, toolHostLabel, type AIProcessRow} from './aiMessagePresentation';
 import {
     AlertTriangleIcon,
     ArrowUpIcon,
@@ -34,6 +35,7 @@ import {
     FileTextIcon,
     FilePenLineIcon,
     GlobeIcon,
+    HelpCircleIcon,
     SearchIcon,
     ServerIcon,
     WrenchIcon,
@@ -65,6 +67,7 @@ import aiApi, {
     type AIToolExecution,
 } from '@/api/ai-api';
 import {AIMessageMarkdown} from './AIMessageMarkdown';
+import {reconcileAIHistory} from './aiConversationState';
 import {createAIEventBuffer} from './aiEventBuffer';
 import {createAISocketConnection} from './aiSocketConnection';
 import {MOBILE_TOOL_DRAWER_STYLES} from '@/pages/access/terminal-tool-drawer';
@@ -114,13 +117,13 @@ const mergeToolExecution = (previous: AIToolExecution, incoming: AIToolExecution
     result: incoming.result ?? previous.result,
 });
 
-const cancelActiveTools = (items: ChatItem[]) => items.map(item => item.kind === 'tool' && ['reviewing', 'awaiting_approval', 'running'].includes(item.execution.state)
+const cancelActiveTools = (items: ChatItem[]) => items.map(item => item.kind === 'tool' && ['reviewing', 'awaiting_answer', 'awaiting_approval', 'running'].includes(item.execution.state)
     ? {
         ...item,
         execution: {
             ...item.execution,
-            state: 'cancelled' as const,
-            result: {output: 'cancelled', exitCode: -1, durationMs: 0, cancelled: true},
+            state: 'interrupted' as const,
+            result: undefined,
         },
     }
     : item);
@@ -146,6 +149,8 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
     const [submittingDecisionId, setSubmittingDecisionId] = useState('');
     const [rememberApproval, setRememberApproval] = useState(false);
     const [editingMessageId, setEditingMessageId] = useState('');
+    const [editingQueuedMessage, setEditingQueuedMessage] = useState<Extract<ChatItem, {kind: 'user'}> | null>(null);
+    const [queuedMessageText, setQueuedMessageText] = useState('');
     const [editConfirmOpen, setEditConfirmOpen] = useState(false);
     const [activeModel, setActiveModel] = useState('');
 
@@ -168,11 +173,12 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
         onSuccess: (conversation) => {
             setConversationId(conversation.id);
             setActiveModel(conversation.agentModel?.trim() || modelOptionsQuery.data?.model?.trim() || '');
-            setItems(itemsFromHistory(conversation.messages || []));
+            setItems(reconcileAIHistory([], itemsFromHistory(conversation.messages || [])));
             setScrollRequest(value => value + 1);
             setUsage(usageFromConversation(conversation));
             setBusy(false);
             setEditingMessageId('');
+            setEditingQueuedMessage(null);
             setEditConfirmOpen(false);
             setInput('');
             setHistoryOpen(false);
@@ -262,6 +268,20 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
     };
 
     const handleSocketEvent = (event: AIOutboundMessage) => {
+        if (event.type === 'queue_error') {
+            message.error(t('ai_assistant.queue_operation_failed', {reason: event.message}));
+            return;
+        }
+        if (event.type === 'user_message' || event.type === 'queued_message_updated' || event.type === 'queued_message_deleted') {
+            setEditingQueuedMessage(current => current && (current.clientMessageId || current.id) === event.clientMessageId ? null : current);
+        }
+        if (event.type === 'queued_message_updated' || event.type === 'queued_message_deleted') {
+            setItems(current => event.type === 'queued_message_deleted'
+                ? current.filter(item => !(item.kind === 'user' && item.status === 'queued' && (item.clientMessageId || item.id) === event.clientMessageId))
+                : current.map(item => item.kind === 'user' && item.status === 'queued' && (item.clientMessageId || item.id) === event.clientMessageId
+                    ? {...item, text: event.text ?? ''} : item));
+            return;
+        }
         if (event.type === 'conversation_created') {
             setConversationId(event.conversationId || event.conversation?.id || '');
             void queryClient.invalidateQueries({queryKey: historyQueryKey});
@@ -270,7 +290,7 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
         if (event.type === 'history_loaded' && event.conversation) {
             setConversationId(event.conversation.id);
             setActiveModel(current => event.conversation?.agentModel?.trim() || current);
-            setItems(itemsFromHistory(event.conversation.messages || []));
+            setItems(current => reconcileAIHistory(current, itemsFromHistory(event.conversation!.messages || [])));
             setScrollRequest(value => value + 1);
             setUsage(usageFromConversation(event.conversation));
             setBusy(false);
@@ -284,6 +304,7 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
             setUsage(null);
             setBusy(true);
             setEditingMessageId('');
+            setEditingQueuedMessage(null);
             setEditConfirmOpen(false);
             setInput('');
             return;
@@ -300,7 +321,7 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
                     : -1;
                 if (queuedIndex >= 0) {
                     const queued = next[queuedIndex];
-                    if (queued.kind === 'user') next[queuedIndex] = {...queued, id: event.messageId || queued.id, status: undefined, persisted: true};
+                    if (queued.kind === 'user') next[queuedIndex] = {...queued, id: event.messageId || queued.id, text: event.text ?? queued.text, status: undefined, persisted: true};
                 } else {
                     next.push({id: event.messageId || event.clientMessageId || genId(), kind: 'user', text: event.text || '', persisted: true});
                 }
@@ -323,7 +344,7 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
                     setRememberApproval(false);
                 }
             } else if (event.type === 'retrying') {
-                next = stopStreaming(next);
+                next = next.filter(item => !(item.kind === 'assistant' && item.streaming));
                 next.push({id: genId(), kind: 'retry', attempt: event.retryAttempt || 0, maxRetries: event.maxRetries || 0, delayMs: event.retryDelayMs || 0, reason: event.message || ''});
             } else if (event.type === 'error') {
                 next = stopStreaming(next).map(item => item.kind === 'user' && event.clientMessageId && item.clientMessageId === event.clientMessageId
@@ -351,7 +372,7 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
 
     const sendPrompt = () => {
         const text = input.trim();
-        if (!text || connection !== 'open' || pendingTool) return;
+        if (!text || connection !== 'open' || pendingTool || pendingQuestion) return;
         if (editingMessageId) {
             setEditConfirmOpen(true);
             return;
@@ -370,6 +391,16 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
         setItems(current => [...current, {id: clientMessageId, kind: 'user', text, status: 'queued', clientMessageId}]);
         setInput('');
         setBusy(true);
+    };
+
+    const editQueuedMessage = (item: Extract<ChatItem, {kind: 'user'}>) => {
+        if (connection !== 'open' || item.status !== 'queued') return;
+        setEditingQueuedMessage(item);
+        setQueuedMessageText(item.text);
+    };
+    const saveQueuedMessage = () => {
+        if (!editingQueuedMessage || !queuedMessageText.trim() || connection !== 'open') return;
+        sendMessage({type: 'update_queued_message', clientMessageId: editingQueuedMessage.clientMessageId || editingQueuedMessage.id, text: queuedMessageText.trim(), hostMentions: currentHostMentions()});
     };
 
     const currentHostMentions = () => assetId ? [{hostId: assetId, hostName: assetName || ''}] : [];
@@ -412,6 +443,7 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
 
     const cancelEditingMessage = () => {
         setEditingMessageId('');
+        setEditingQueuedMessage(null);
         setEditConfirmOpen(false);
         setInput('');
     };
@@ -456,6 +488,7 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
         setUsage(null);
         setSubmittingDecisionId('');
         setEditingMessageId('');
+        setEditingQueuedMessage(null);
         setEditConfirmOpen(false);
         setActiveModel(modelOptionsQuery.data?.model?.trim() || '');
     }
@@ -467,7 +500,9 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
         setItems(current => [...current, {id: executionId, kind: 'tool', execution: {executionId, name: 'conversation_compact', state: 'running'}}]);
     };
 
+    const pendingQuestion = [...items].reverse().find((item): item is Extract<ChatItem, {kind: 'tool'}> => item.kind === 'tool' && item.execution.name === 'ask_user_question' && item.execution.state === 'awaiting_answer');
     const pendingTool = [...items].reverse().find((item): item is Extract<ChatItem, {kind: 'tool'}> => item.kind === 'tool' && item.execution.state === 'awaiting_approval');
+    const approvalHost = pendingTool ? toolHostLabel(pendingTool.execution.arguments || {}, assetId) : '';
     const availableModels = Array.from(new Set([
         activeModel,
         modelOptionsQuery.data?.model,
@@ -589,25 +624,31 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
                 </div>
             ) : null}
             <MessageList
-                showHostInfo={!embedded && !drawer}
+                currentAssetId={assetId}
                 displayLevel={preferences.displayLevel}
                 items={items}
                 busy={busy}
                 scrollRequest={scrollRequest}
-                onCopy={text => {
-                    if (copy(text)) message.success(t('general.copy_success'));
+                onCopy={async text => {
+                    if (await copy(text)) message.success(t('general.copy_success'));
+                    else message.error(t('general.copy_failed'));
                 }}
                 onSendNow={item => sendMessage({type: 'send_now', clientMessageId: item.clientMessageId || item.id})}
                 onRetry={retryUserMessage}
                 onEdit={editUserMessage}
+                onEditQueued={editQueuedMessage}
+                onDeleteQueued={item => sendMessage({type: 'delete_queued_message', clientMessageId: item.clientMessageId || item.id})}
+                queueActionsDisabled={connection !== 'open' || Boolean(loadingConversationId)}
                 actionsDisabled={busy}
             />
+
+            {pendingQuestion ? <AIQuestionForm key={pendingQuestion.execution.executionId} execution={pendingQuestion.execution} disabled={connection !== 'open'} onAnswer={(answer, cancelled) => sendMessage({type: 'question_answer', executionId: pendingQuestion.execution.executionId, answer, cancelled})}/> : null}
 
             {pendingTool ? (
                 <div className="shrink-0 border-t bg-amber-50 px-3 py-2 dark:bg-amber-950/20">
                     <div className="flex items-center gap-2">
                         <AlertTriangleIcon className="h-4 w-4 shrink-0 text-amber-600"/>
-                        <div className="min-w-0 flex-1 truncate text-xs font-medium text-amber-700 dark:text-amber-300">{t('ai_assistant.command_confirm')}</div>
+                        <div className="min-w-0 flex-1 truncate text-xs font-medium text-amber-700 dark:text-amber-300">{[t('ai_assistant.command_confirm'), approvalHost].filter(Boolean).join(' · ')}</div>
                         <Button size="small" loading={submittingDecisionId === pendingTool.execution.executionId} onClick={() => respondToTool(pendingTool.execution.executionId, false)}>{t('ai_assistant.reject')}</Button>
                         <Button size="small" type="primary" loading={submittingDecisionId === pendingTool.execution.executionId} onClick={() => respondToTool(pendingTool.execution.executionId, true)}>{t('ai_assistant.approve')}</Button>
                     </div>
@@ -660,7 +701,7 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
                         {busy && !input.trim() ? (
                             <Tooltip title={t('ai_assistant.cancel')}><Button danger type="primary" shape="circle" size="small" icon={<SquareIcon className="h-3.5 w-3.5 fill-current"/>} onClick={cancelRun}/></Tooltip>
                         ) : (
-                            <Tooltip title={t('ai_assistant.send')}><Button type="primary" shape="circle" size="small" icon={<ArrowUpIcon className="h-4 w-4"/>} disabled={!input.trim() || Boolean(pendingTool) || connection !== 'open'} onClick={sendPrompt}/></Tooltip>
+                            <Tooltip title={t('ai_assistant.send')}><Button type="primary" shape="circle" size="small" icon={<ArrowUpIcon className="h-4 w-4"/>} disabled={!input.trim() || Boolean(pendingTool || pendingQuestion) || connection !== 'open'} onClick={sendPrompt}/></Tooltip>
                         )}
                     </div>
                 </div>
@@ -688,6 +729,17 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
                 onClear={() => clearConversationsMutation.mutate()}
             />
             <Modal
+                title={t('ai_assistant.edit_queued_message')}
+                open={Boolean(editingQueuedMessage)}
+                onOk={saveQueuedMessage}
+                okText={t('actions.save')}
+                okButtonProps={{disabled: connection !== 'open' || !queuedMessageText.trim()}}
+                onCancel={() => setEditingQueuedMessage(null)}
+                destroyOnHidden
+            >
+                <Input.TextArea value={queuedMessageText} onChange={event => setQueuedMessageText(event.target.value)} autoSize={{minRows: 3, maxRows: 12}} disabled={connection !== 'open'}/>
+            </Modal>
+            <Modal
                 title={t('ai_assistant.edit_confirm_title')}
                 open={editConfirmOpen}
                 onOk={confirmEditedMessage}
@@ -714,6 +766,9 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
 const stopStreaming = (items: ChatItem[]) => items.map(item => item.kind === 'assistant' && item.streaming ? {...item, streaming: false, reasoningStreaming: false} : item);
 
 interface MessageActions {
+    queueActionsDisabled: boolean;
+    onEditQueued: (item: Extract<ChatItem, {kind: 'user'}>) => void;
+    onDeleteQueued: (item: Extract<ChatItem, {kind: 'user'}>) => void;
     actionsDisabled: boolean;
     onCopy: (text: string) => void;
     onSendNow: (item: Extract<ChatItem, {kind: 'user'}>) => void;
@@ -727,14 +782,14 @@ interface MessageListContext extends MessageActions {
     expanded: Map<string, boolean>;
     displayLevel: AIDisplayLevel;
     hostColors: Map<string, number>;
-    showHostInfo: boolean;
+    currentAssetId?: string;
 }
 
 const messageListComponents = {
     Footer: ({context}: {context?: MessageListContext}) => <div className="px-3 pb-3">{context?.busy ? <LoadingBubble items={context.items}/> : null}</div>,
 };
 
-const MessageList = ({items, busy, scrollRequest, displayLevel, showHostInfo, ...actions}: MessageActions & {items: ChatItem[]; busy: boolean; scrollRequest: number; displayLevel: AIDisplayLevel; showHostInfo: boolean}) => {
+const MessageList = ({items, busy, scrollRequest, displayLevel, currentAssetId, ...actions}: MessageActions & {items: ChatItem[]; busy: boolean; scrollRequest: number; displayLevel: AIDisplayLevel; currentAssetId?: string}) => {
     const rows = buildAIMessageRows(items, displayLevel, busy);
     const {t} = useTranslation();
     const virtuosoRef = useRef<VirtuosoHandle>(null);
@@ -749,6 +804,11 @@ const MessageList = ({items, busy, scrollRequest, displayLevel, showHostInfo, ..
     useEffect(() => {
         const ids = new Set(items.flatMap(item => [item.id, `${item.id}:reasoning`, `process:${item.kind === 'user' ? item.clientMessageId || item.id : item.id}`]));
         for (const id of expanded.keys()) {
+            if (id.startsWith('process:')) {
+                // 执行段 key 形如 process:${轮次锚点}:${首条 id}:${settled}:${live}，按轮次锚点判活。
+                if (!ids.has(id.split(':').slice(0, 2).join(':'))) expanded.delete(id);
+                continue;
+            }
             const anchor = id.replace(/:(running|approval|completed|stopped|failed)$/, '');
             if (!ids.has(id) && !ids.has(anchor)) expanded.delete(id);
         }
@@ -760,7 +820,7 @@ const MessageList = ({items, busy, scrollRequest, displayLevel, showHostInfo, ..
         const key = toolStringArg(args, 'hostId') || toolStringArg(args, 'hostName');
         if (key && !hostColors.has(key)) hostColors.set(key, hostColors.size);
     }
-    const context: MessageListContext = {...actions, items, busy, expanded, displayLevel, hostColors, showHostInfo};
+    const context: MessageListContext = {...actions, items, busy, expanded, displayLevel, hostColors, currentAssetId};
     return <div className="relative h-0 min-h-0 flex-1 overflow-hidden pt-3 text-sm">
         {items.length === 0 ? <div className="px-3 pt-10 text-center text-gray-400">{t('ai_assistant.empty')}{busy ? <LoadingBubble items={items}/> : null}</div> : (
                 <Virtuoso
@@ -769,7 +829,7 @@ const MessageList = ({items, busy, scrollRequest, displayLevel, showHostInfo, ..
                     data={rows}
                     context={context}
                     computeItemKey={(_index, item) => item.kind === 'user' ? item.clientMessageId || item.id : item.id}
-                    itemContent={(index, item, context) => <div className={`px-3 ${item.kind === 'tool' ? 'pb-1' : item.kind === 'user' || item.kind === 'assistant' ? 'pb-6' : 'pb-3'} ${index > 0 && item.kind === 'user' ? 'pt-3' : ''}`}>{item.kind === 'process' ? <ProcessRow key={`${item.id}:${item.status}`} item={item} context={context}/> : <MessageItem item={item} {...context}/>}</div>}
+                    itemContent={(index, item, context) => <div className={`px-3 ${item.kind === 'tool' ? 'pb-1' : item.kind === 'user' || item.kind === 'assistant' ? 'pb-6' : 'pb-3'} ${index > 0 && item.kind === 'user' ? 'pt-3' : ''}`}>{item.kind === 'process' ? <ProcessRow key={`${item.id}:${isSettledAIProcess(item.status)}:${item.live}`} item={item} context={context}/> : <MessageItem item={item} {...context}/>}</div>}
                     components={messageListComponents}
                     initialTopMostItemIndex={{index: rows.length - 1, align: 'end'}}
                     increaseViewportBy={{top: 400, bottom: 200}}
@@ -788,17 +848,45 @@ const MessageList = ({items, busy, scrollRequest, displayLevel, showHostInfo, ..
     </div>;
 };
 
+const formatProcessDuration = (ms: number) => {
+    const seconds = ms / 1000;
+    if (seconds < 60) return `${seconds < 10 && !Number.isInteger(seconds) ? seconds.toFixed(1) : Math.round(seconds)}s`;
+    return `${Math.floor(seconds / 60)}m${Math.round(seconds % 60)}s`;
+};
+
+const liveReasoningDetail = (item: Extract<ChatItem, {kind: 'assistant'}>) =>
+    item.reasoning.trim().split('\n').map(line => line.trim()).filter(Boolean).slice(-1)[0] || '';
+
 const ProcessRow = ({item, context}: {item: AIProcessRow; context: MessageListContext}) => {
     const {t} = useTranslation();
-    const [expanded, toggle] = useMessageExpanded(context.expanded, `${item.id}:${item.status}`, ['failed', 'stopped', 'approval'].includes(item.status));
+    // 执行态与结束态使用独立状态；live 翻转（用户发送新消息）时同样重置，
+    // 让最新一轮保持展开、历史轮次自动收起为摘要（参考 DeepSeek Hermes 的折叠时机）。
+    const [expanded, toggle] = useMessageExpanded(
+        context.expanded,
+        `${item.id}:${isSettledAIProcess(item.status)}:${item.live}`,
+        ['failed', 'stopped', 'interrupted'].includes(item.status) || (context.displayLevel !== 'compact' && item.live),
+    );
+    const running = item.status === 'waiting' || item.status === 'running';
     const latest = item.items[item.items.length - 1];
-    const detail = latest?.kind === 'tool' ? formatToolExecution(latest.execution) : latest?.kind === 'assistant' ? latest.text.trim().split('\n').slice(-1)[0] : '';
+    const detail = latest?.kind === 'tool'
+        ? formatToolExecution(latest.execution)
+        : latest?.kind === 'assistant'
+            ? liveReasoningDetail(latest) || latest.text.trim().split('\n').slice(-1)[0]
+            : '';
+    const durationMs = item.items.reduce((total, entry) => entry.kind === 'tool' && entry.execution.result ? total + entry.execution.result.durationMs : total, 0);
+    const hasReasoning = item.items.some(entry => entry.kind === 'assistant' && entry.reasoning.trim());
     return <div className="min-w-0">
         <button type="button" aria-expanded={expanded} className="flex w-full min-w-0 items-center gap-1.5 py-1 text-left text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200" onClick={toggle}>
-            {item.status === 'running' ? <LoaderCircleIcon className="h-3.5 w-3.5 shrink-0 animate-spin"/> : item.status === 'failed' || item.status === 'stopped' ? <XCircleIcon className="h-3.5 w-3.5 shrink-0"/> : item.status === 'approval' ? <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0"/> : <CheckCircle2Icon className="h-3.5 w-3.5 shrink-0"/>}
+            {running ? <LoaderCircleIcon className="h-3.5 w-3.5 shrink-0 animate-spin"/>
+                : item.status === 'question' ? <HelpCircleIcon className="h-3.5 w-3.5 shrink-0"/>
+                    : item.status === 'approval' ? <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0"/>
+                        : ['failed', 'stopped', 'interrupted'].includes(item.status) ? <XCircleIcon className="h-3.5 w-3.5 shrink-0"/>
+                            : <CheckCircle2Icon className="h-3.5 w-3.5 shrink-0"/>}
             <span className="shrink-0" role="status">{t(`ai_assistant.process_${item.status}`)}</span>
             {item.toolCount > 0 ? <span className="shrink-0">· {t('ai_assistant.process_tools', {count: item.toolCount})}</span> : null}
-            {context.displayLevel === 'standard' && item.status === 'running' && detail ? <span className="truncate">· {detail}</span> : null}
+            {item.toolCount === 0 && hasReasoning ? <span className="shrink-0">· {t('ai_assistant.reasoning')}</span> : null}
+            {item.status === 'completed' && durationMs > 0 ? <span className="shrink-0 tabular-nums">· {t('ai_assistant.process_duration', {duration: formatProcessDuration(durationMs)})}</span> : null}
+            {(running || item.status === 'approval' || item.status === 'question') && detail ? <span className="truncate">· {detail}</span> : null}
             {expanded ? <ChevronDownIcon className="ml-auto h-3.5 w-3.5 shrink-0"/> : <ChevronRightIcon className="ml-auto h-3.5 w-3.5 shrink-0"/>}
         </button>
         {expanded ? <div className="ml-1.5 space-y-1 border-l border-gray-200 py-1 pl-3 dark:border-white/10">{item.items.map(entry => <div key={entry.id} className={entry.kind === 'assistant' ? 'py-1' : undefined}><MessageItem item={entry} {...context} inProcess/></div>)}</div> : null}
@@ -817,18 +905,18 @@ const useMessageExpanded = (states: Map<string, boolean>, id: string, initial: b
     return [expanded, toggle] as const;
 };
 
-const MessageItem = ({item, expanded, hostColors, showHostInfo, inProcess = false, actionsDisabled, onCopy, onSendNow, onRetry, onEdit}: MessageActions & {
+const MessageItem = ({item, expanded, hostColors, currentAssetId, inProcess = false, actionsDisabled, queueActionsDisabled, onEditQueued, onDeleteQueued, onCopy, onSendNow, onRetry, onEdit}: MessageActions & {
     item: ChatItem;
     expanded: Map<string, boolean>;
     hostColors: Map<string, number>;
-    showHostInfo: boolean;
+    currentAssetId?: string;
     inProcess?: boolean;
 }) => {
     const {t} = useTranslation();
     if (item.kind === 'tool') {
         const args = item.execution.arguments || {};
         const key = toolStringArg(args, 'hostId') || toolStringArg(args, 'hostName');
-        return <ToolItem execution={item.execution} onCopy={onCopy} expandedStates={expanded} itemId={item.id} hostColorIndex={hostColors.get(key) || 0} showHostInfo={showHostInfo}/>;
+        return <ToolItem execution={item.execution} onCopy={onCopy} expandedStates={expanded} itemId={item.id} hostColorIndex={hostColors.get(key) || 0} currentAssetId={currentAssetId}/>;
     }
     if (item.kind === 'retry') return <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-700 dark:text-amber-300">{t('ai_assistant.retrying', {attempt: item.attempt, max: item.maxRetries, seconds: Math.ceil(item.delayMs / 1000), reason: item.reason})}</div>;
     if (item.kind === 'error') return <div className="rounded-lg border border-red-500/20 bg-red-500/8 px-2.5 py-2 text-xs text-red-600 dark:text-red-400">{item.text}</div>;
@@ -840,11 +928,15 @@ const MessageItem = ({item, expanded, hostColors, showHostInfo, inProcess = fals
                     {item.status ? (
                         <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-medium text-gray-500">
                             <span>{t(item.status === 'failed' ? 'ai_assistant.failed' : 'ai_assistant.queued')}</span>
-                            {item.status === 'queued' ? <Button size="small" onClick={() => onSendNow(item)}>{t('ai_assistant.send_now')}</Button> : <Button size="small" disabled={actionsDisabled} onClick={() => onRetry(item)}>{t('actions.retry')}</Button>}
+                            {item.status === 'queued' ? <Button size="small" disabled={queueActionsDisabled} onClick={() => onSendNow(item)}>{t('ai_assistant.send_now')}</Button> : <Button size="small" disabled={actionsDisabled} onClick={() => onRetry(item)}>{t('actions.retry')}</Button>}
                         </div>
                     ) : null}
                 </div>
                 <MessageActionsBar onCopy={() => onCopy(item.text)}>
+                    {item.status === 'queued' ? <>
+                        <Tooltip title={t('ai_assistant.edit_queued_message')}><button type="button" aria-label={t('ai_assistant.edit_queued_message')} disabled={queueActionsDisabled} className="ai-message-action" onClick={() => onEditQueued(item)}><PencilIcon className="h-3.5 w-3.5"/></button></Tooltip>
+                        <Tooltip title={t('ai_assistant.delete_queued_message')}><button type="button" aria-label={t('ai_assistant.delete_queued_message')} disabled={queueActionsDisabled} className="ai-message-action" onClick={() => onDeleteQueued(item)}><Trash2Icon className="h-3.5 w-3.5"/></button></Tooltip>
+                    </> : null}
                     {!item.status && item.persisted ? <Tooltip title={t('actions.edit')}><button type="button" aria-label={t('actions.edit')} disabled={actionsDisabled} className="ai-message-action" onClick={() => onEdit(item)}><PencilIcon className="h-3.5 w-3.5"/></button></Tooltip> : null}
                 </MessageActionsBar>
             </div>
@@ -891,22 +983,23 @@ const hostBadgeColors = [
     'border-cyan-500/30 border-l-cyan-500 bg-cyan-500/8',
 ];
 
-const ToolItem = ({execution, onCopy, expandedStates, itemId, hostColorIndex, showHostInfo}: {execution: AIToolExecution; onCopy: (text: string) => void; expandedStates: Map<string, boolean>; itemId: string; hostColorIndex: number; showHostInfo: boolean}) => {
+const ToolItem = ({execution, onCopy, expandedStates, itemId, hostColorIndex, currentAssetId}: {execution: AIToolExecution; onCopy: (text: string) => void; expandedStates: Map<string, boolean>; itemId: string; hostColorIndex: number; currentAssetId?: string}) => {
     const {t} = useTranslation();
     const args = execution.arguments || {};
     const failed = ['failed', 'rejected', 'timed_out'].includes(execution.state);
     const active = ['reviewing', 'running'].includes(execution.state);
-    const pending = ['awaiting_approval', 'needs_revision'].includes(execution.state);
+    const pending = ['awaiting_answer', 'awaiting_approval', 'needs_revision'].includes(execution.state);
     const toolName = t(`ai_assistant.tool_names.${execution.name}`, {defaultValue: execution.name});
     const command = toolStringArg(args, 'command');
     const path = toolStringArg(args, 'path');
     const explanation = toolStringArg(args, 'explanation');
-    const hostName = showHostInfo ? toolStringArg(args, 'hostName') || toolStringArg(args, 'hostId') : '';
+    const hostName = toolHostLabel(args, currentAssetId);
     const label = formatToolExecution(execution);
-    const detail = command || path || toolStringArg(args, 'url') || toolStringArg(args, 'keyword') || toolStringArg(args, 'snippetId');
+    const detail = command || path || toolStringArg(args, 'url') || toolStringArg(args, 'keyword') || toolStringArg(args, 'snippetId') || toolStringArg(args, 'question') || formatTaskDetails(args.tasks, currentAssetId);
     const content = execution.name === 'file_write' ? toolStringArg(args, 'content') : '';
     const result = execution.result;
     const compactWithoutOutput = execution.name === 'conversation_compact' && !result?.output?.trim();
+    const hideOutput = compactWithoutOutput || (execution.name === 'update_tasks' && execution.state === 'succeeded' && Array.isArray(args.tasks));
     const [expanded, toggleExpanded] = useMessageExpanded(expandedStates, itemId, false);
     const Icon = toolTypeIcons[execution.name as keyof typeof toolTypeIcons] || WrenchIcon;
     const icon = active ? <CircleDashedIcon className="h-3.5 w-3.5 animate-spin"/> : pending ? <AlertTriangleIcon className="h-3.5 w-3.5"/> : failed ? <XCircleIcon className="h-3.5 w-3.5"/> : execution.state === 'succeeded' ? <CheckCircle2Icon className="h-3.5 w-3.5"/> : <TerminalIcon className="h-3.5 w-3.5"/>;
@@ -914,7 +1007,7 @@ const ToolItem = ({execution, onCopy, expandedStates, itemId, hostColorIndex, sh
         : pending ? 'text-amber-700 dark:text-amber-300'
             : failed ? 'text-red-600 dark:text-red-400'
                 : execution.state === 'succeeded' ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400';
-    const canExpand = Boolean(detail || explanation || content || (result && !compactWithoutOutput) || execution.fileDiff || execution.approvalReview);
+    const canExpand = Boolean(detail || explanation || content || (result && !hideOutput) || execution.fileDiff || execution.approvalReview);
     return (
         <div className="ai-message-tool min-w-0 overflow-hidden rounded-lg border">
             <button type="button" aria-expanded={canExpand ? expanded : undefined} aria-disabled={!canExpand} aria-label={label || toolName} title={[hostName, label].filter(Boolean).join('\n') || undefined} className="ai-message-tool-trigger flex w-full min-w-0 items-center gap-2 px-2.5 py-1.5 text-left text-xs outline-none aria-disabled:cursor-default focus-visible:ring-2 focus-visible:ring-blue-500/30" onClick={canExpand ? toggleExpanded : undefined}>
@@ -936,7 +1029,7 @@ const ToolItem = ({execution, onCopy, expandedStates, itemId, hostColorIndex, sh
                     {detail ? <ToolTextBlock title={t(path ? 'ai_assistant.file_path' : command ? 'ai_assistant.full_command' : 'ai_assistant.tool_arguments')} text={detail} onCopy={() => onCopy(detail)}/> : null}
                     {explanation ? <ToolTextBlock title={t('ai_assistant.command_explanation')} text={explanation} onCopy={() => onCopy(explanation)}/> : null}
                     {execution.fileDiff ? <ToolTextBlock title={t('ai_assistant.file_changes')} text={formatFileDiff(execution)} onCopy={() => onCopy(formatFileDiff(execution))}/> : content ? <ToolTextBlock title={t('ai_assistant.file_content')} text={content} onCopy={() => onCopy(content)}/> : null}
-                    {result && !compactWithoutOutput ? <ToolTextBlock title={t('ai_assistant.tool_output')} text={result.output || t('ai_assistant.no_output')} muted={!result.output} onCopy={() => onCopy(result.output)}/> : null}
+                    {result && !hideOutput ? <ToolTextBlock title={t('ai_assistant.tool_output')} text={result.output || t('ai_assistant.no_output')} muted={!result.output} onCopy={() => onCopy(result.output)}/> : null}
                 </div>
             ) : null}
         </div>
@@ -974,17 +1067,76 @@ const ToolTextBlock = ({title, text, muted, onCopy}: {title: string; text: strin
 
 const HistoryModal = ({open, search, conversations, currentId, loading, loadingId, deletingId, clearing, hasConversations, onClose, onSearch, onLoad, onDelete, onClear}: {open: boolean; search: string; conversations: AIConversation[]; currentId: string; loading: boolean; loadingId: string; deletingId: string; clearing: boolean; hasConversations: boolean; onClose: () => void; onSearch: (value: string) => void; onLoad: (item: AIConversation) => void; onDelete: (id: string) => void; onClear: () => void}) => {
     const {t} = useTranslation();
-    return <Modal title={t('ai_assistant.history')} open={open} footer={null} width={620} destroyOnHidden onCancel={onClose}><div className="mb-3 flex items-center gap-2"><Input.Search allowClear value={search} placeholder={t('ai_assistant.history_search')} onChange={event => onSearch(event.target.value)}/><Popconfirm title={t('ai_assistant.clear_confirm')} onConfirm={onClear}><Button danger loading={clearing} disabled={!hasConversations} icon={<Trash2Icon className="h-4 w-4"/>}>{t('actions.clear')}</Button></Popconfirm></div><div className="ai-assistant max-h-[55vh] overflow-y-auto">{loading ? <div className="flex justify-center py-8"><Spin/></div> : conversations.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ai_assistant.no_history')}/> : conversations.map(item => <div key={item.id} className="flex cursor-pointer items-center gap-3 border-b border-gray-100 px-2 py-3 last:border-b-0 dark:border-white/10" onClick={() => onLoad(item)}><div className="min-w-0 flex-1"><Typography.Text ellipsis className={item.id === currentId ? 'text-blue-500' : undefined}>{item.title || t('ai_assistant.new_chat')}</Typography.Text><div className="text-xs text-gray-500">{new Date(item.updatedAt).toLocaleString(i18n.resolvedLanguage || i18n.language)}</div></div>{loadingId === item.id ? <Spin size="small"/> : null}<Popconfirm title={t('ai_assistant.delete_confirm')} onConfirm={() => onDelete(item.id)}><Button danger type="text" size="small" loading={deletingId === item.id} icon={<Trash2Icon className="h-4 w-4"/>} onClick={event => event.stopPropagation()}/></Popconfirm></div>)}</div></Modal>;
+    return <Modal title={t('ai_assistant.history')} open={open} footer={null} width={620} destroyOnHidden onCancel={onClose}><div className="mb-3 flex items-center gap-2"><Input.Search allowClear value={search} placeholder={t('ai_assistant.history_search')} onChange={event => onSearch(event.target.value)}/><Popconfirm title={t('ai_assistant.clear_confirm')} onConfirm={onClear}><Button danger loading={clearing} disabled={!hasConversations} icon={<Trash2Icon className="h-4 w-4"/>}>{t('actions.clear')}</Button></Popconfirm></div><div className="ai-assistant max-h-[55vh] overflow-y-auto">{loading ? <div className="flex justify-center py-8"><Spin/></div> : conversations.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('ai_assistant.no_history')}/> : conversations.map(item => <div key={item.id} className="flex cursor-pointer items-center gap-3 border-b border-gray-100 px-2 py-3 last:border-b-0 dark:border-white/10" onClick={() => onLoad(item)}><div className="min-w-0 flex-1"><Typography.Text ellipsis className={item.id === currentId ? 'text-blue-500' : undefined}>{item.title || t('ai_assistant.new_chat')}</Typography.Text><div className="text-xs text-gray-500">{new Date(item.updatedAt).toLocaleString(i18n.resolvedLanguage || i18n.language)}</div></div>{loadingId === item.id ? <Spin size="small"/> : null}<Popconfirm title={t('ai_assistant.delete_confirm')} onPopupClick={event => event.stopPropagation()} onConfirm={() => onDelete(item.id)}><Button danger type="text" size="small" loading={deletingId === item.id} icon={<Trash2Icon className="h-4 w-4"/>} onClick={event => event.stopPropagation()}/></Popconfirm></div>)}</div></Modal>;
 };
 
-const itemsFromHistory = (messages: AIMessage[]): ChatItem[] => messages.flatMap((message): ChatItem[] => {
-    if (message.role === 'user') return [{id: message.id, kind: 'user', text: message.content || '', persisted: true}];
-    if (message.role === 'assistant') return [{id: message.id, kind: 'assistant', text: message.content || '', reasoning: message.reasoningContent || '', streaming: false}];
-    if (message.role === 'tool' && message.toolExecution) return [{id: message.id, kind: 'tool', execution: message.toolExecution}];
-    if (message.role === 'error') return [{id: message.id, kind: 'error', text: message.content || ''}];
-    if (message.role === 'tool_call' && message.toolCall) return [{id: message.id, kind: 'tool', execution: {executionId: message.toolCall.callId, name: message.toolCall.name, arguments: message.toolCall.arguments, state: 'succeeded'}}];
-    return [];
-});
+const itemsFromHistory = (messages: AIMessage[]): ChatItem[] => {
+    const restored: ChatItem[] = [];
+    const unresolvedLegacyCalls: Array<{callId: string; itemIndex: number}> = [];
+    for (const [messageIndex, msg] of messages.entries()) {
+        if (msg.role === "user") {
+            restored.push({id: msg.id, clientMessageId: msg.clientMessageId, kind: "user", text: msg.content ?? "", persisted: true});
+            continue;
+        }
+        if (msg.role === "assistant") {
+            const text = msg.content ?? "";
+            const reasoningText = msg.reasoningContent;
+            if (!text.trim() && !reasoningText?.trim()) continue;
+            restored.push({
+                id: msg.id,
+                kind: "assistant",
+                text,
+                reasoning: reasoningText || '',
+                streaming: false,
+            });
+            continue;
+        }
+        if (msg.role === "error") {
+            restored.push({id: msg.id, kind: "error", text: msg.content ?? ""});
+            continue;
+        }
+        if (msg.role === "tool" && msg.toolExecution) {
+            restored.push({
+                id: msg.id,
+                kind: "tool",
+                execution: msg.toolExecution,
+            });
+            continue;
+        }
+        if (msg.role === "tool_call" && msg.toolCall) {
+            const executionId = `legacy:${msg.id || messageIndex}`;
+            unresolvedLegacyCalls.push({callId: msg.toolCall.callId, itemIndex: restored.length});
+            restored.push({
+                id: executionId,
+                kind: "tool",
+                execution: {
+                    executionId,
+                    name: msg.toolCall.name,
+                    arguments: msg.toolCall.arguments,
+                    state: "cancelled",
+                },
+            });
+            continue;
+        }
+        if (msg.role === "tool_result" && msg.toolResult) {
+            for (let i = unresolvedLegacyCalls.length - 1; i >= 0; i--) {
+                const pending = unresolvedLegacyCalls[i];
+                if (pending.callId !== msg.toolResult.callId) continue;
+                const item = restored[pending.itemIndex];
+                if (item?.kind === "tool") {
+                    item.execution = {
+                        ...item.execution,
+                        state: msg.toolResult.cancelled ? 'cancelled' : msg.toolResult.rejected ? 'rejected' : msg.toolResult.timedOut ? 'timed_out' : msg.toolResult.needsRevision ? 'needs_revision' : msg.toolResult.exitCode === 0 ? 'succeeded' : 'failed',
+                        result: msg.toolResult,
+                    };
+                }
+                unresolvedLegacyCalls.splice(i, 1);
+                break;
+            }
+        }
+    }
+    return restored;
+}
 
 const usageFromConversation = (conversation: AIConversation): Usage | null => conversation.usage ? {
     prompt: conversation.usage.promptTokens || 0,
@@ -1009,3 +1161,39 @@ const formatFileDiff = (execution: AIToolExecution) => {
 };
 
 export default AIAssistant;
+
+const AIQuestionForm = ({execution, disabled, onAnswer}: {execution: AIToolExecution; disabled: boolean; onAnswer: (answer: string, cancelled: boolean) => boolean}) => {
+    const {t} = useTranslation();
+    const [selectedOption, setSelectedOption] = useState<number | null>(null);
+    const [customAnswer, setCustomAnswer] = useState('');
+    const [submitted, setSubmitted] = useState(false);
+    const locked = disabled || submitted;
+    const options = Array.isArray(execution.arguments?.options) ? execution.arguments.options.filter((option): option is string => typeof option === 'string') : [];
+    const customSelected = selectedOption === -1;
+    const answer = options.length === 0 || customSelected ? customAnswer : selectedOption === null ? '' : options[selectedOption];
+    const submit = (cancelled: boolean) => {
+        if (locked || (!cancelled && !answer.trim())) return;
+        if (onAnswer(cancelled ? '' : answer.trim(), cancelled)) setSubmitted(true);
+    };
+    return <section className="shrink-0 border-t p-3" aria-label={t('ai_assistant.question_title')} onKeyDown={event => {
+        if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.repeat || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        const target = event.target;
+        if (!(target instanceof HTMLTextAreaElement) && !(target instanceof HTMLInputElement && target.type === 'radio')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        submit(false);
+    }}>
+        <div className="max-h-64 space-y-2 overflow-auto">
+            <div className="text-xs font-medium">{t('ai_assistant.question_title')}</div>
+            <div className="whitespace-pre-wrap break-words text-sm">{String(execution.arguments?.question ?? '')}</div>
+            {options.length > 0 ? <Radio.Group className="flex! flex-col gap-2" value={selectedOption} disabled={locked}
+                onChange={event => setSelectedOption(event.target.value)}
+                options={[...options.map((option, index) => ({label: option, value: index})), {label: t('ai_assistant.question_other_answer'), value: -1}]}/> : null}
+            {options.length === 0 || customSelected ? <Input.TextArea value={customAnswer} disabled={locked} autoFocus maxLength={10000} autoSize={{minRows: 2, maxRows: 5}} placeholder={t('ai_assistant.question_answer')} aria-label={t('ai_assistant.question_answer')} onChange={event => setCustomAnswer(event.target.value)}/> : null}
+        </div>
+        <div className="mt-2 flex justify-end gap-2">
+            <Button size="small" disabled={locked} onClick={() => submit(true)}>{t('actions.cancel')}</Button>
+            <Button size="small" type="primary" loading={submitted} disabled={locked || !answer.trim()} onClick={() => submit(false)}>{t('ai_assistant.question_submit')}</Button>
+        </div>
+    </section>;
+};

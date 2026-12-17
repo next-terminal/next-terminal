@@ -1,8 +1,8 @@
 import {useFormRequest} from "@/hook/use-antd-form-query";
 import {useState} from 'react';
 import {useTranslation} from "react-i18next";
-import {Col, Modal, Popover, Row, Form, Input, Select, Space} from 'antd';
-import scheduledTaskApi, {ScheduledTask} from "@/api/scheduled-task-api";
+import {Button, Modal, Popover, Form, Input, Select, Space} from 'antd';
+import scheduledTaskApi from "@/api/scheduled-task-api";
 import assetApi from "@/api/asset-api";
 import ScheduledTaskRuntime from "@/pages/sysops/ScheduledTaskRuntime";
 import ProFormTreeSelect from "@/components/ProFormTreeSelect";
@@ -11,160 +11,91 @@ const ScheduledTaskModal = ({
     handleOk,
     handleCancel,
     confirmLoading,
-    id
+    id,
+    system,
 }: Props) => {
-    let {t} = useTranslation();
+    const {t} = useTranslation();
     const [form] = Form.useForm();
     const spec = Form.useWatch('spec', form) || '';
-    let [runtimeOpen, setRuntimeOpen] = useState(false);
-    const get = async () => {
-        if (id) {
-            let data = await scheduledTaskApi.getById(id);
-            return data;
-        }
-        return {
-            'type': 'asset-exec-command',
-            'mode': 'all'
-        } as ScheduledTask;
-    };
-    useFormRequest(form, ["form-request", "web/src/pages/sysops/ScheduledTaskModal.tsx", open, id], get, {enabled: open});
+    const [runtimeOpen, setRuntimeOpen] = useState(false);
+    const mode = Form.useWatch('mode', form);
+    const taskQuery = useFormRequest(form, ['scheduled-task-form', id],
+        () => id ? scheduledTaskApi.getById(id) : Promise.resolve({type: 'asset-exec-command', mode: 'all'}),
+        {enabled: open});
     return <Modal
-        title={id ? t('actions.edit') : t('actions.new')}
+        title={system ? t('sysops.task_scope.edit_schedule') : id ? t('actions.edit') : t('actions.new')}
         open={open}
         mask={{closable: false}}
         destroyOnHidden={true}
         onOk={() => {
-            form.validateFields().then(async values => {
-                handleOk(values);
-            });
+            form.submit();
         }}
         onCancel={() => {
+            setRuntimeOpen(false);
             handleCancel();
         }}
         confirmLoading={confirmLoading}
+        okButtonProps={{disabled: taskQuery.isPending || taskQuery.isError}}
     >
-        <Form form={form} clearOnDestroy={true} layout="vertical">
+        <Form form={form} clearOnDestroy layout="vertical" onFinish={values => {
+            setRuntimeOpen(false);
+            handleOk(system ? {id, spec: values.spec} : values);
+        }}>
             <Form.Item hidden={true} name={'id'}>
                 <Input />
             </Form.Item>
-            <Form.Item label={t('general.name')} name={'name'} required={true}>
-                <Input />
+            <Form.Item label={t('general.name')} name="name" rules={system ? [] : [{required: true, whitespace: true}]}>
+                <Input disabled={system}/>
             </Form.Item>
-            <Row gutter={16}>
-                <Col span={12}>
-                    <Form.Item label={t('assets.type')} name={'type'}>
-                        <Select options={[{
-                            label: t('sysops.type.options.exec_command'),
-                            value: 'asset-exec-command'
-                        }, {
-                            label: t('sysops.type.options.check_status'),
-                            value: 'asset-check-status'
-                        }, {
-                            label: t('sysops.type.options.delete_log'),
-                            value: 'delete-history-log'
-                        }, {
-                            label: t('assets.certificates.renew'),
-                            value: 'renew-certificate'
-                        }]} />
+            {!system && <Form.Item name="type" hidden>
+                <Input/>
+            </Form.Item>}
+            <Form.Item label={t('sysops.spec')} required tooltip={t('sysops.spec_tooltip')}>
+                <Space.Compact block>
+                    <Form.Item name="spec" noStyle rules={[{required: true, whitespace: true}]}>
+                        <Input aria-label={t('sysops.spec')} className="min-w-0 font-mono"/>
                     </Form.Item>
-                </Col>
-                <Col span={12}>
-                    <Form.Item label={t('sysops.spec')} required tooltip={t('sysops.spec_tooltip')}>
-                        <Space.Compact block>
-                            <Form.Item name={'spec'} noStyle rules={[{required: true}]}>
-                                <Input/>
-                            </Form.Item>
-                            <div className={'flex cursor-pointer items-center rounded-r-md border border-l-0 px-3'}>
-                                <Popover content={<ScheduledTaskRuntime open={runtimeOpen} spec={spec} />} title={t('sysops.spec_run_time')} trigger="click" placement="rightTop" open={runtimeOpen} onOpenChange={open => {
-                                    setRuntimeOpen(open);
-                                }}>
-                                    {t('sysops.spec_run')}
-                                </Popover>
-                            </div>
-                        </Space.Compact>
-                    </Form.Item>
-                </Col>
-            </Row>
-
-            <Form.Item noStyle={true} shouldUpdate={true}>
-                {form => {
-                    const type = form.getFieldValue('type');
-                    if (type === 'delete-history-log' || type === 'renew-certificate') {
-                        return <></>;
-                    }
-                    return <Form.Item label={t('sysops.mode.label')} name={'mode'}>
-                        <Select options={[{
-                            label: t('sysops.mode.options.all_asset'),
-                            value: 'all'
-                        }, {
-                            label: t('sysops.mode.options.custom_asset'),
-                            value: 'custom'
-                        }]} />
-                    </Form.Item>;
-                }}
+                    <Popover content={<ScheduledTaskRuntime open={runtimeOpen} spec={spec}/>}
+                             title={t('sysops.spec_run_time')} trigger="click" placement="bottomRight"
+                             open={runtimeOpen} onOpenChange={setRuntimeOpen}>
+                        <Button aria-label={t('sysops.spec_run_time')} className="shrink-0 whitespace-nowrap">
+                            {t('sysops.spec_run')}
+                        </Button>
+                    </Popover>
+                </Space.Compact>
             </Form.Item>
 
-
-            <Form.Item noStyle={true} shouldUpdate={true}>
-                {form => {
-                    const mode = form.getFieldValue('mode');
-                    switch (mode) {
-                        case 'all':
-                            break;
-                        case 'local':
-                            break;
-                        case 'custom':
-                            return <ProFormTreeSelect queryKey={['scheduled-task-assets']} label={t('menus.resource.submenus.asset')} name='assetIdList' rules={[{
-                                required: true
-                            }]} fieldProps={{
-                                multiple: true,
-                                showSearch: true,
-                                treeDefaultExpandAll: true,
-                                treeNodeFilterProp: "title"
-                            }} request={async () => {
-                                let items = await assetApi.tree('ssh');
-
-                                // 递归把 key 字段设置为 value，并且非叶子节点全部 disabled
-                                function setKeyAndDisabled(item: any) {
-                                    item.value = item.key;
-                                    if (!item.isLeaf) {
-                                        // item.disabled = true;
-                                        // 递归处理子节点
-                                        if (item.children) {
-                                            item.children.forEach(setKeyAndDisabled);
-                                        }
-                                    } else {
-                                        item.title = item.title + ' (' + item.extra?.network + ')';
-                                    }
-                                }
-
-                                // 对获取到的所有节点进行处理
-                                items.forEach((item: any) => {
-                                    setKeyAndDisabled(item);
-                                });
-                                return items;
-                            }} />;
-                    }
-                    return <></>;
-                }}
-            </Form.Item>
-
-            <Form.Item noStyle={true} shouldUpdate={true}>
-                {form => {
-                    const type = form.getFieldValue('type');
-                    switch (type) {
-                        case 'asset-exec-command':
-                            return <Form.Item label={t('sysops.command')} name='script' rules={[{
-                                required: true
-                            }]}>
-                                <Input.TextArea />
-                            </Form.Item>;
-                    }
-                    return <></>;
-                }}
-            </Form.Item>
-
-
+            {!system && <>
+                <Form.Item label={t('sysops.mode.label')} name="mode">
+                    <Select options={[
+                        {label: t('sysops.mode.options.all_asset'), value: 'all'},
+                        {label: t('sysops.mode.options.custom_asset'), value: 'custom'},
+                    ]}/>
+                </Form.Item>
+                {mode === 'custom' && <ProFormTreeSelect
+                    queryKey={['scheduled-task-assets']}
+                    label={t('menus.resource.submenus.asset')}
+                    name="assetIdList"
+                    rules={[{required: true}]}
+                    fieldProps={{multiple: true, showSearch: {treeNodeFilterProp: 'title'}, treeDefaultExpandAll: true}}
+                    request={async () => {
+                        const items = await assetApi.tree('ssh');
+                        function setOption(item: any) {
+                            item.value = item.key;
+                            if (item.isLeaf) {
+                                item.title = item.title + ' (' + item.extra?.network + ')';
+                            } else {
+                                item.children?.forEach(setOption);
+                            }
+                        }
+                        items.forEach(setOption);
+                        return items;
+                    }}
+                />}
+                <Form.Item label={t('sysops.command')} name="script" rules={[{required: true}]}>
+                    <Input.TextArea/>
+                </Form.Item>
+            </>}
         </Form>
     </Modal>;
 };
@@ -174,5 +105,6 @@ interface Props {
     handleCancel: () => void;
     confirmLoading: boolean;
     id: string | undefined;
+    system: boolean;
 }
 export default ScheduledTaskModal;

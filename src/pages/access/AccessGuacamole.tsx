@@ -82,17 +82,15 @@ const AccessGuacamole = ({assetId, standalone = false, active: activeProp}: Prop
             const reader = new Guacamole.StringReader(stream);
             let data = '';
             reader.ontext = (text: string) => data += text;
-            reader.onend = () => {
+            reader.onend = async () => {
                 setClipboardText(data);
-                copy(data);
-                message.success(t('general.copy_success'));
+                if (await copy(data)) message.success(t('general.copy_success'));
             };
         } else {
             const reader = new Guacamole.BlobReader(stream, mimetype);
-            reader.onend = () => reader.getBlob().text().then((text: string) => {
+            reader.onend = () => reader.getBlob().text().then(async (text: string) => {
                 setClipboardText(text);
-                copy(text);
-                message.success(t('general.copy_success'));
+                if (await copy(text)) message.success(t('general.copy_success'));
             });
         }
     };
@@ -180,6 +178,7 @@ const AccessGuacamole = ({assetId, standalone = false, active: activeProp}: Prop
         if (!container || !displayContainer) {
             return
         }
+        setStatus(undefined);
         const runtime = new GuacamoleRuntime({
             container,
             displayContainer,
@@ -218,9 +217,9 @@ const AccessGuacamole = ({assetId, standalone = false, active: activeProp}: Prop
             <RenderState
                 state={state}
                 status={status}
+                sessionId={session?.id}
                 tunnelState={tunnelState ?? Guacamole.Tunnel.State.CONNECTING}
                 onReconnect={() => {
-                    setStatus({});
                     setState(GuacamoleState.IDLE);
                     setTunnelState(Guacamole.Tunnel.State.CONNECTING);
                     setTiger(prevState => prevState + 1);

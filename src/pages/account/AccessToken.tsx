@@ -1,5 +1,5 @@
 import {useNavigate} from 'react-router-dom';
-import {agentAccessSettingUrl, canAccessAgentSettings} from '@/utils/agent-access';
+import {apiAccessSettingUrl, canAccessAPISettings} from '@/utils/api-access';
 import {useState} from 'react';
 import {Alert, Button, DatePicker, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography} from "antd";
 import dayjs, {type Dayjs} from "dayjs";
@@ -159,7 +159,7 @@ const AccessToken = () => {
 
     return (
         <div className={'space-y-4'}>
-            {infoQuery.data && !apiKeyAccessEnabled && <div><Alert type="info" showIcon title={t('agent_access.disabled')} description={t('agent_access.key_disabled_tip')} action={canAccessAgentSettings(infoQuery.data, 'GET') ? <Button onClick={() => navigate(agentAccessSettingUrl)}>{t(canAccessAgentSettings(infoQuery.data, 'PUT') ? 'agent_access.go_settings' : 'agent_access.view_settings')}</Button> : undefined}/></div>}
+            {infoQuery.data && !apiKeyAccessEnabled && <div><Alert type="info" showIcon title={t('api_access.disabled')} description={t('api_access.disabled_tip')} action={canAccessAPISettings(infoQuery.data, 'GET') ? <Button onClick={() => navigate(apiAccessSettingUrl)}>{t(canAccessAPISettings(infoQuery.data, 'PUT') ? 'api_access.go_settings' : 'api_access.view_settings')}</Button> : undefined}/></div>}
             <div className={'flex items-center justify-between'}>
                 <Typography.Title level={5} style={{marginTop: 0}}>{t('account.access_token')}</Typography.Title>
                 <Button

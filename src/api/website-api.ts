@@ -4,6 +4,8 @@ import type { TreeDataNode } from 'antd';
 import type {
     ConnectionMode,
     WebsiteOriginHostMode,
+    WebsitePublicRuleGroup,
+    WebsiteRequestRule,
     WebsiteResponseModifyRule
 } from "@/pages/assets/website-drawer/types";
 import type {GatewayHop} from "@/api/gateway-chain";
@@ -21,8 +23,7 @@ export interface Website {
     targetUrl: string;
     targetHost: string;
     targetPort: number;
-    domain: string;
-    asciiDomain: string;
+    domains: string[];
     entrance: string;
     description: string;
     tags?: string[];
@@ -38,6 +39,7 @@ export interface Website {
     cert: Cert;
     public: Public;
     tempAllow?: TempAllow;
+    requestRules?: WebsiteRequestRule[];
     modifyRules?: WebsiteResponseModifyRule[];
     createdAt: number;
     groupId?: string;
@@ -50,17 +52,11 @@ export interface Website {
 }
 
 interface Public {
+    ruleGroups?: WebsitePublicRuleGroup[];
     enabled: boolean;
-    ip: string;
-	 ipSetIds?: string[];
     expiredAt: number;
     password: string;
     timeLimit?: boolean;
-    countries?: string[];
-    provinces?: string[];
-    cities?: string[];
-    headerWhitelist?: string[];
-    pathWhitelist?: string[];
 }
 
 interface TempAllow {
@@ -91,7 +87,7 @@ export interface WebsiteBasicUpdateRequest {
     logo?: string;
     name: string;
     tags?: string[];
-    domain: string;
+    domains: string[];
     entrance?: string;
     targetUrl: string;
     groupId?: string;

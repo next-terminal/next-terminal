@@ -1,5 +1,5 @@
-import React from 'react';
-import {Alert, Avatar, Button, Card, Space, Spin, Typography} from 'antd';
+import React, {useState} from 'react';
+import {Alert, Avatar, Button, Card, Result, Space, Spin, Typography} from 'antd';
 import {CheckCircleOutlined, CloseCircleOutlined, SafetyOutlined, UserOutlined} from '@ant-design/icons';
 import {useNavigate, useSearchParams} from 'react-router-dom';
 import accountApi from '@/api/account-api';
@@ -13,6 +13,7 @@ const OAuthConsent: React.FC = () => {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const authorizeId = searchParams.get('authorize_id') || '';
+    const [completedResult, setCompletedResult] = useState<'approved' | 'denied' | null>(null);
 
     const consentQuery = useQuery({
         queryKey: ['oauth-consent', authorizeId],
@@ -28,9 +29,11 @@ const OAuthConsent: React.FC = () => {
 
     const submitMutation = useMutation({
         mutationFn: (approve: boolean) => accountApi.submitOAuthConsent(authorizeId, approve),
-        onSuccess: (result) => {
+        onSuccess: (result, approve) => {
             if (result && result.redirectUrl) {
                 window.location.replace(result.redirectUrl);
+            } else if (result && result.completed) {
+                setCompletedResult(result.approved ?? approve ? 'approved' : 'denied');
             } else {
                 navigate('/');
             }
@@ -39,6 +42,24 @@ const OAuthConsent: React.FC = () => {
 
     const data = consentQuery.data?.data;
     const userInfo = consentQuery.data?.userInfo;
+
+    if (completedResult) {
+        return (
+            <div className="flex justify-center items-center min-h-screen bg-gray-100 p-4">
+                <Card className="w-full shadow-md" style={{maxWidth: 460}}>
+                    <Result
+                        status={completedResult === 'approved' ? 'success' : 'info'}
+                        title={t(completedResult === 'approved'
+                            ? 'account.oauth_consent.approved_title'
+                            : 'account.oauth_consent.denied_title')}
+                        subTitle={t(completedResult === 'approved'
+                            ? 'account.oauth_consent.approved_subtitle'
+                            : 'account.oauth_consent.denied_subtitle')}
+                    />
+                </Card>
+            </div>
+        );
+    }
 
     if (consentQuery.isLoading) {
         return (
@@ -51,18 +72,22 @@ const OAuthConsent: React.FC = () => {
     if (!authorizeId || consentQuery.isError || !data) {
         return (
             <div className="flex justify-center items-center min-h-screen p-4">
-                <Alert
-                    title={t('general.error')}
-                    description={t('account.oauth_consent.load_error')}
-                    type="error"
-                    showIcon
-                    style={{maxWidth: 400, width: '100%'}}
-                />
+                <div style={{maxWidth: 400, width: '100%'}}>
+                    <Alert
+                        title={t('general.error')}
+                        description={t('account.oauth_consent.load_error')}
+                        type="error"
+                        showIcon
+                    />
+                </div>
             </div>
         );
     }
 
     const callbackHost = (() => {
+        if (!data.callback) {
+            return '';
+        }
         try {
             return new URL(data.callback).host;
         } catch {
@@ -120,15 +145,31 @@ const OAuthConsent: React.FC = () => {
                         </div>
                     )}
 
-                    <Alert
-                        title={
-                            <span className="text-[13px]">
-                                <strong>{data.name}</strong> {t('account.oauth_consent.request_access', {host: callbackHost})}
-                            </span>
-                        }
-                        type="info"
-                        showIcon
-                    />
+                    {data.userCode ? (
+                        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-center">
+                            <Text type="secondary" className="text-xs block mb-1">
+                                {t('account.oauth_consent.user_code_label')}
+                            </Text>
+                            <div className="font-mono text-xl font-semibold tracking-widest text-blue-700">
+                                {data.userCode}
+                            </div>
+                            <Text type="secondary" className="text-xs block mt-1">
+                                {t('account.oauth_consent.user_code_hint')}
+                            </Text>
+                        </div>
+                    ) : callbackHost ? (
+                        <div>
+                            <Alert
+                                title={
+                                    <span className="text-[13px]">
+                                        <strong>{data.name}</strong> {t('account.oauth_consent.request_access', {host: callbackHost})}
+                                    </span>
+                                }
+                                type="info"
+                                showIcon
+                            />
+                        </div>
+                    ) : null}
 
                     <div>
                         <Text strong className="block mb-3 text-sm">
@@ -146,16 +187,17 @@ const OAuthConsent: React.FC = () => {
                         </Space>
                     </div>
 
-                    <Alert
-                        title={
-                            <span className="text-xs">
-                                {t('account.oauth_consent.warning', {name: data.name})}
-                            </span>
-                        }
-                        type="warning"
-                        showIcon={false}
-                        className="px-3 py-2"
-                    />
+                    <div>
+                        <Alert
+                            title={
+                                <span className="text-xs">
+                                    {t('account.oauth_consent.warning', {name: data.name})}
+                                </span>
+                            }
+                            type="warning"
+                            showIcon={false}
+                        />
+                    </div>
 
                     <Space className="w-full justify-end" size="middle">
                         <Button

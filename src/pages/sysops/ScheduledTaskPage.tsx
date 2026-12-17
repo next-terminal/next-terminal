@@ -11,12 +11,14 @@ import { useRef,useState } from 'react';
 import { useTranslation } from "react-i18next";
 
 const api = scheduledTaskApi;
+type TaskScope = 'system' | 'custom';
 
 const ScheduledTaskPage = () => {
     const {t} = useTranslation();
+    const [scope, setScope] = useState<TaskScope>('system');
     const actionRef = useRef<NTableActionType>(null);
     let [open, setOpen] = useState<boolean>(false);
-    let [logOpen, setLogOpen] = useState<boolean>(false);
+    const [logJobId, setLogJobId] = useState('');
     let [selectedRowKey, setSelectedRowKey] = useState<string>('');
 
     let [mfaOpen, setMfaOpen] = useState(false);
@@ -40,6 +42,11 @@ const ScheduledTaskPage = () => {
             setSelectedRowKey('');
             showSuccess();
         }
+    });
+
+    const statusMutation = useMutation({
+        mutationFn: ({id, enabled}: {id: string; enabled: boolean}) => api.changeStatus(id, enabled),
+        onSuccess: () => actionRef.current?.reload(),
     });
 
     function showSuccess() {
@@ -66,12 +73,13 @@ const ScheduledTaskPage = () => {
             dataIndex: 'enabled',
             key: 'enabled',
             hideInSearch: true,
-            render: (enabled, record, index) => {
+            render: (enabled, record) => {
                 return <Switch
                     checkedChildren={t('general.enabled')}
                     unCheckedChildren={t('general.disabled')}
                     checked={enabled === true}
-                    onChange={(_checked) => handleChangeStatus(record['id'], !enabled, index)}
+                    loading={statusMutation.isPending && statusMutation.variables.id === record.id}
+                    onChange={checked => statusMutation.mutate({id: record.id, enabled: checked})}
                 />
             }
         }, {
@@ -120,7 +128,7 @@ const ScheduledTaskPage = () => {
             width: 200,
             render: (_text: unknown, record: ScheduledTask, index: number) => (
                 <Space>
-                    <Tooltip title={t('sysops.options.exec_tip')}>
+                    {scope === 'custom' && <Tooltip title={t('sysops.options.exec_tip')}>
                     <NButton
                         key="exec"
                         // disabled={execLoading[index]}
@@ -128,10 +136,10 @@ const ScheduledTaskPage = () => {
                     >
                         {t('sysops.options.exec')}
                     </NButton>
-                    </Tooltip>
+                    </Tooltip>}
                     <NButton
                         key="logs"
-                        onClick={() => handleShowLog(record.id)}
+                        onClick={() => setLogJobId(record.id)}
                     >
                         {t('sysops.options.logs')}
                     </NButton>
@@ -144,7 +152,7 @@ const ScheduledTaskPage = () => {
                     >
                         {t('actions.edit')}
                     </NButton>
-                    <Popconfirm
+                    {scope === 'custom' && <Popconfirm
                         key={'delete-confirm'}
                         title={t('general.confirm_delete')}
                         onConfirm={async () => {
@@ -153,16 +161,11 @@ const ScheduledTaskPage = () => {
                         }}
                     >
                         <NButton key='delete' danger={true}>{t('actions.delete')}</NButton>
-                    </Popconfirm>
+                    </Popconfirm>}
                 </Space>
             ),
         },
     ];
-
-    const handleChangeStatus = async (id: string, enabled: boolean, _index: number) => {
-        await api.changeStatus(id, enabled);
-        actionRef.current?.reload();
-    }
 
     const handleExec = async (id: string, _index: number) => {
         message.loading({content: 'loading...', key: id, duration: 30});
@@ -175,14 +178,10 @@ const ScheduledTaskPage = () => {
         }
     }
 
-    const handleShowLog = (id: string) => {
-        setSelectedRowKey(id);
-        setLogOpen(true);
-    }
-
     return (
         <div>
             <NTable
+                key={scope}
                 columns={columns}
                 actionRef={actionRef}
                 request={async (params = {}, sort, _filter) => {
@@ -194,6 +193,7 @@ const ScheduledTaskPage = () => {
                         sortOrder: sortOrder,
                         sortField: sortField,
                         name: params.name,
+                        scope,
                     }
                     let result = await api.getPaging(queryParams);
                     let items = result['items'];
@@ -214,16 +214,26 @@ const ScheduledTaskPage = () => {
                 }}
                 dateFormatter="string"
                 headerTitle={t('menus.sysops.submenus.scheduled_task')}
-                toolBarRender={() => [
+                toolbar={{menu: {
+                    activeKey: scope,
+                    items: [
+                        {key: 'system', label: t('sysops.task_scope.system')},
+                        {key: 'custom', label: t('sysops.task_scope.custom')},
+                    ],
+                    onChange: value => setScope(value === 'system' ? 'system' : 'custom'),
+                }}}
+                toolBarRender={() => scope === 'custom' ? [
                     <Button key="button" type="primary" onClick={() => {
-                        setOpen(true)
+                        setSelectedRowKey('');
+                        setOpen(true);
                     }}>
                         {t('actions.new')}
                     </Button>
-                ]}
+                ] : []}
             />
 
             <ScheduledTaskModal
+                system={scope === 'system'}
                 id={selectedRowKey}
                 open={open}
                 confirmLoading={mutation.isPending}
@@ -248,11 +258,9 @@ const ScheduledTaskPage = () => {
             />
 
             <ScheduledTaskLogPage
-                jobId={selectedRowKey}
-                open={logOpen}
-                handleCancel={() => {
-                    setLogOpen(false)
-                }}
+                jobId={logJobId}
+                open={Boolean(logJobId)}
+                handleCancel={() => setLogJobId('')}
             />
         </div>
     );

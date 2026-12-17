@@ -4,10 +4,9 @@ import ChangePassword from "./ChangePassword";
 import OTP from "./OTP";
 import {useTranslation} from "react-i18next";
 import AccessToken from "@/pages/account/AccessToken";
-import {Navigate, useLocation, useSearchParams} from "react-router-dom";
-import {maybe} from "@/utils/maybe";
+import {useSearchParams} from "react-router-dom";
 import ChangeInfo from "@/pages/account/ChangeInfo";
-import {isMobileByMediaQuery} from "@/utils/utils";
+import {useMobile} from "@/hook/use-mobile";
 import {cn} from "@/lib/utils";
 import Passkey from "@/pages/account/Passkey";
 import OidcServerAuthorizations from "@/pages/account/OidcServerAuthorizations";
@@ -16,11 +15,12 @@ import SSHKey from "@/pages/account/SSHKey";
 
 const InfoPage = () => {
 
-    let {t} = useTranslation();
+    const {t} = useTranslation();
+    const {isMobile} = useMobile();
 
     const [searchParams, setSearchParams] = useSearchParams();
 
-    let activeKey = maybe(searchParams.get('activeKey'), "change-info");
+    const requestedKey = searchParams.get('activeKey');
     const handleTagChange = (key: string) => {
         setSearchParams({'activeKey': key});
     }
@@ -69,9 +69,7 @@ const InfoPage = () => {
         },
     ];
 
-    let isMobile = isMobileByMediaQuery();
-    const location = useLocation();
-    if (activeKey === 'agent-access') return <Navigate replace to={location.pathname === '/x-info' ? '/x-agent-access' : '/agent-access'}/>;
+    const activeKey = items.find(item => item.key === requestedKey)?.key ?? 'change-info';
 
     return (
         <>

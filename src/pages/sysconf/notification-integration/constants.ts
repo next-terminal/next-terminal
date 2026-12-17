@@ -1,6 +1,7 @@
-export const channelTypes = ['mail', 'wecom', 'wecomApp', 'feishu', 'dingtalk', 'webhook'];
+export const channelTypes = ['mail', 'wecom', 'wecomApp', 'feishu', 'dingtalk', 'telegram', 'webhook'];
 
 export const channelDocumentLinks: Record<string, string> = {
+    telegram: 'https://core.telegram.org/bots#how-do-i-create-a-bot',
     dingtalk: 'https://open.dingtalk.com/document/robots/custom-robot-access',
     wecom: 'https://developer.work.weixin.qq.com/document/path/91770',
     wecomApp: 'https://developer.work.weixin.qq.com/document/path/90236',

@@ -1,11 +1,10 @@
-import i18n from '@/react-i18next/i18n';
 import accessSettingApi from "@/api/access-setting-api";
 import {baseWebSocketUrl} from "@/api/core/requests";
 import portalApi, {ExportSession} from "@/api/portal-api";
-import {ResizableHandle, ResizablePanel, ResizablePanelGroup} from "@/components/ui/resizable";
 import {cn} from "@/lib/utils";
 import {useMobile} from "@/hook/use-mobile";
-import AccessStats from "@/pages/access/AccessStats";
+import {AccessHostTool, HOST_TOOLS, type HostTool} from "@/pages/access/terminal/AccessHostTools";
+import AccessTerminalSidebar from "@/pages/access/terminal/AccessTerminalSidebar";
 import AIAssistant from "@/pages/ai/AIAssistant";
 import FileSystemPage, {type FileSystem as FileSystemHandle} from "@/pages/access/FileSystemPage";
 import {CleanTheme, useTerminalTheme} from "@/pages/access/hooks/use-terminal-theme";
@@ -26,6 +25,7 @@ import {
     MessageTypePing
 } from "@/pages/access/Terminal";
 import {normalizeTerminalBackspace} from "@/pages/access/terminal-backspace";
+import {writeTerminalDisconnect} from "@/pages/access/terminal/terminal-disconnect";
 import {TerminalRuntime} from "@/pages/access/terminal/terminal-runtime";
 import TerminalPreConnect, {
     type TerminalAuthReply,
@@ -36,17 +36,14 @@ import {ZmodemController} from "@/pages/access/lrzsz/zmodemController";
 import {MOBILE_TOOL_DRAWER_SIZE} from "@/pages/access/terminal-tool-drawer";
 import MultiFactorAuthentication from "@/pages/account/MultiFactorAuthentication";
 import {isMac} from "@/utils/utils";
-import {CanvasAddon} from "@xterm/addon-canvas";
 import {SearchAddon} from "@xterm/addon-search";
-import {WebglAddon} from "@xterm/addon-webgl";
 import {type Terminal} from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import {App} from "antd";
+import {App, Drawer} from "antd";
 import clsx from "clsx";
 import copy from "copy-to-clipboard";
 import {Base64} from "js-base64";
 import {
-    ActivityIcon,
     ChevronDownIcon,
     ChevronUpIcon,
     EraserIcon,
@@ -60,7 +57,6 @@ import {
 import qs from "qs";
 import React, {useEffect, useRef, useState} from 'react';
 import {useTranslation} from "react-i18next";
-import type {PanelImperativeHandle} from "react-resizable-panels";
 
 interface Props {
     assetId: string;
@@ -68,7 +64,7 @@ interface Props {
     active?: boolean;
 }
 
-type MobileToolDrawer = 'ai' | 'snippet' | 'fileSystem' | null;
+type MobileToolDrawer = 'ai' | 'snippet' | 'fileSystem' | HostTool | null;
 
 let _isMac = isMac();
 
@@ -98,7 +94,6 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
     const rootRef = useRef<HTMLDivElement>(null);
     const mobileTopControlsRef = useRef<HTMLDivElement>(null);
     const mobileBottomControlsRef = useRef<HTMLDivElement>(null);
-    const toolPanelRef = useRef<PanelImperativeHandle>(null);
     const hasConnectedRef = useRef(false);
     const connectingRef = useRef(false);
     const mfaCheckingRef = useRef(false);
@@ -121,41 +116,18 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
     let [preFileSystemOpen, setPreFileSystemOpen] = useState(false);
 
     let [snippetOpen, setSnippetOpen] = useState(false);
-    let [aiOpen, setAiOpen] = useState(false);
-    const [aiPanelMounted, setAiPanelMounted] = useState(false);
+    const [socketSessionId, setSocketSessionId] = useState<string>();
     const [mobileToolDrawer, setMobileToolDrawer] = useState<MobileToolDrawer>(null);
     let [sharerOpen, setSharerOpen] = useState(false);
-    let [statsOpen, setStatsOpen] = useState(false);
-    const [statsPanelMounted, setStatsPanelMounted] = useState(false);
     const [pingDelay, setPingDelay] = useState<number | null>(null);
 
-    let [reconnected, setReconnected] = useState('');
+    const [reconnected, setReconnected] = useState(0);
     const active = activeProp ?? standalone;
     const {isMobile} = useMobile();
     const getEffectiveTerminalFontSize = (fontSize: number) => isMobile ? Math.min(fontSize, 12) : fontSize;
 
     const fitTerminal = () => {
         runtimeRef.current?.fit();
-    };
-
-    const setDesktopAiOpen = (open: boolean) => {
-        if (open) {
-            setStatsOpen(false);
-            toolPanelRef.current?.expand();
-        } else {
-            toolPanelRef.current?.collapse();
-        }
-        setAiOpen(open);
-    };
-
-    const setDesktopStatsOpen = (open: boolean) => {
-        if (open) {
-            setAiOpen(false);
-            toolPanelRef.current?.expand();
-        } else {
-            toolPanelRef.current?.collapse();
-        }
-        setStatsOpen(open);
     };
 
     let {notification, message} = App.useApp();
@@ -172,12 +144,20 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
 
     // 交互式认证状态:服务端 AuthPrompt 驱动的 pre-connect 面板
     let [preConnect, setPreConnect] = useState<TerminalPreConnectState | null>(null);
+    const sessionConnected = Boolean(session?.id && session.id === socketSessionId && !preConnect);
+    const hostToolsEnabled = Boolean(sessionConnected &&
+        session?.protocol === 'ssh' && !restrictedShell);
+    const mobileHostTool = mobileToolDrawer === 'processes' || mobileToolDrawer === 'network' ? mobileToolDrawer : null;
+
+    useEffect(() => {
+        if (!hostToolsEnabled) {
+            setMobileToolDrawer(current => current === 'processes' || current === 'network' ? null : current);
+        }
+    }, [hostToolsEnabled]);
 
     useEffect(() => {
         if (!aiEnabled) {
-            setAiOpen(false);
-            setAiPanelMounted(false);
-            setMobileToolDrawer((current) => current === 'ai' ? null : current);
+            setMobileToolDrawer(current => current === 'ai' ? null : current);
         }
     }, [aiEnabled]);
 
@@ -185,22 +165,9 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
         if (!fileSystemEnabled) {
             setFileSystemOpen(false);
             setPreFileSystemOpen(false);
-            setMobileToolDrawer((current) => current === 'fileSystem' ? null : current);
+            setMobileToolDrawer(current => current === 'fileSystem' ? null : current);
         }
-        if (!statsEnabled) {
-            setStatsOpen(false);
-            setStatsPanelMounted(false);
-        }
-    }, [fileSystemEnabled, statsEnabled]);
-
-    useEffect(() => {
-        if (aiOpen) {
-            setAiPanelMounted(true);
-        }
-        if (statsOpen) {
-            setStatsPanelMounted(true);
-        }
-    }, [aiOpen, statsOpen]);
+    }, [fileSystemEnabled]);
 
     useEffect(() => {
         if (active) {
@@ -240,7 +207,7 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
             return;
         }
 
-        let selectionChange = terminalRef.current.onSelectionChange(() => {
+        let selectionChange = terminalRef.current.onSelectionChange(async () => {
             if (accessSetting?.selectionCopy !== true) {
                 return
             }
@@ -250,8 +217,7 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
             }
             if (terminalRef.current?.hasSelection()) {
                 let selection = terminalRef.current?.getSelection();
-                if (selection) {
-                    copy(selection)
+                if (selection && await copy(selection)) {
                     message.success(t('general.copy_success'));
                 }
             }
@@ -305,8 +271,6 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
         if (terminalRef.current || !divRef.current) return;
 
         let cleanTheme = CleanTheme(accessTheme);
-        let webglAddon: WebglAddon | null = null;
-        let canvasAddon: CanvasAddon | null = null;
         const searchAddon = new SearchAddon();
         const runtime = new TerminalRuntime({
             container: divRef.current,
@@ -320,10 +284,8 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
                 cursorBlink: true,
                 macOptionIsMeta: _isMac && accessSetting?.macOptionIsMeta === true,
                 convertEol: true,
-                fastScrollModifier: 'alt',
                 fastScrollSensitivity: 5,
                 scrollback: 10000,
-                windowsMode: false,
             },
             configureTerminal: (term) => {
                 term.attachCustomKeyEventHandler((domEvent) => {
@@ -333,18 +295,6 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
                     return !(domEvent.ctrlKey && domEvent.key === 'v');
                 });
                 term.loadAddon(searchAddon);
-                try {
-                    webglAddon = new WebglAddon();
-                    term.loadAddon(webglAddon);
-                } catch (error) {
-                    console.warn('WebGL renderer unavailable, falling back to Canvas renderer:', error);
-                    try {
-                        canvasAddon = new CanvasAddon();
-                        term.loadAddon(canvasAddon);
-                    } catch (canvasError) {
-                        console.warn('Canvas renderer unavailable, using DOM renderer:', canvasError);
-                    }
-                }
             },
         });
 
@@ -390,7 +340,7 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
         const reconnecting = hasConnectedRef.current;
         if (reconnecting) {
             restoreTerminalStateForReconnect();
-            terminalRef.current?.writeln(`\r\n${ANSI_DIM}Reconnecting...${ANSI_RESET}`);
+            terminalRef.current?.writeln(`\r\n${ANSI_DIM}${t('access.terminal.reconnecting')}${ANSI_RESET}`);
         }
         let session: ExportSession;
         try {
@@ -448,33 +398,23 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
         };
 
         const paramStr = qs.stringify(params);
+        let opened = false;
+        setSocketSessionId(undefined);
         runtime.connect(`${baseWebSocketUrl()}/access/terminal?${paramStr}`, {
         onOpen: () => {
+            opened = true;
             hasConnectedRef.current = true;
+            setSocketSessionId(session.id);
             restoreTerminalStateForReconnect();
             setPingDelay(null);
         },
 
-        onError: (e) => {
-            console.error(`websocket error`, e);
-            terminalRef.current?.writeln(i18n.t('access.terminal.connection_error'));
+        onClose: (event) => {
+            setPreConnect(null);
             setPingDelay(null);
-        },
-
-        onClose: (e) => {
+            setSocketSessionId(current => current === session.id ? undefined : current);
             restoreTerminalStateForReconnect();
-            if (e.code === 3886) {
-                terminalRef.current?.writeln('');
-                terminalRef.current?.writeln('');
-                terminalRef.current?.writeln(`\x1b[41m ${session.protocol.toUpperCase()} \x1b[0m ${session.assetName}: session timeout.`);
-            } else {
-                terminalRef.current?.writeln('');
-                terminalRef.current?.writeln('');
-                terminalRef.current?.writeln(`\x1b[41m ${session.protocol.toUpperCase()} \x1b[0m ${session.assetName}: session closed.`);
-            }
-            terminalRef.current?.writeln('Press any key to reconnect');
-
-            setPingDelay(null);
+            writeTerminalDisconnect(terminal, session, event.code, opened);
         },
 
         onMessage: (e) => {
@@ -482,6 +422,7 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
             switch (msg.type) {
                 case MessageTypeError:
                     terminal.write(msg.content);
+                    setSocketSessionId(undefined);
                     runtime.closeSocket();
                     break;
                 case MessageTypeData:
@@ -591,6 +532,7 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
     // 取消认证:关闭连接,服务端 Prompt 将感知断开并清理会话
     const handleAuthCancel = () => {
         setPreConnect(null);
+        setSocketSessionId(undefined);
         runtimeRef.current?.closeSocket();
     };
 
@@ -608,7 +550,7 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
             if (!runtime.socket) {
                 // 忽略鼠标上报，避免鼠标移动就触发重连（残留的鼠标追踪模式可能仍在生成上报）
                 if (data.startsWith('\x1b[<') || data.startsWith('\x1b[M')) return;
-                setReconnected(new Date().toString());
+                setReconnected(attempt => attempt + 1);
             } else {
                 runtime.sendMessage(MessageTypeData, normalizeTerminalBackspace(data, session));
             }
@@ -918,230 +860,179 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
             )}
             style={isMobile && standalone ? {height: mobileViewportHeight} : undefined}
         >
-            <div className={cn(
-                'flex min-h-0 w-full',
-                isMobile && 'h-full',
-                !isMobile && 'h-full',
-            )}
+            <AccessTerminalSidebar
+                assetId={assetId}
+                session={session}
+                active={active}
+                isMobile={isMobile}
+                statsEnabled={statsEnabled}
+                sessionConnected={sessionConnected}
+                hostToolsEnabled={hostToolsEnabled}
+                fileSystemEnabled={fileSystemEnabled}
+                searchOpen={searchOpen}
+                onToggleSearch={() => setSearchOpen(current => !current)}
+                onClear={handleClearTerminal}
+                onShare={() => setSharerOpen(true)}
+                onFileSystem={() => {
+                    setFileSystemOpen(true);
+                    setPreFileSystemOpen(true);
+                }}
+                onSnippets={() => setSnippetOpen(true)}
             >
-                <ResizablePanelGroup direction="horizontal" className="min-h-0 min-w-0 flex-1">
-                    <ResizablePanel order={1} className="h-full min-w-0">
-                        <div className={'relative h-full'}>
-                            <div className={'flex h-full min-h-0 flex-col overflow-hidden'}>
-                                {isMobile && (
-                                    <div
-                                        ref={mobileTopControlsRef}
-                                        className="shrink-0 border-b border-white/10 bg-[#1E1F22] px-1.5 py-1 text-white"
-                                    >
-                                        <div className="flex h-8 items-center gap-1.5">
-                                            <div
-                                                className="flex shrink-0 items-center gap-1 rounded bg-black/40 px-1.5 py-0.5 text-[10px] text-gray-200 shadow"
-                                            >
-                                                <span>Ping</span>
-                                                <span className={clsx('font-semibold', pingColorClass)}>
-                                                    {pingDelay === null ? '--' : `${pingDelay} ms`}
-                                                </span>
-                                            </div>
-                                            <div className="ml-auto flex shrink-0 items-center gap-1">
-                                                <button
-                                                    type="button"
-                                                    title={t('access.terminal.search')}
-                                                    className={cn(
-                                                        'flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20',
-                                                        searchOpen && 'text-blue-400'
-                                                    )}
-                                                    onClick={() => setSearchOpen(!searchOpen)}
-                                                >
-                                                    <SearchIcon className="h-4 w-4"/>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    title={t('access.terminal.clear')}
-                                                    className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20"
-                                                    onClick={handleClearTerminal}
-                                                >
-                                                    <EraserIcon className="h-4 w-4"/>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    title={t('access.session.share.action')}
-                                                    className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20"
-                                                    onClick={() => setSharerOpen(true)}
-                                                >
-                                                    <Share2Icon className="h-4 w-4"/>
-                                                </button>
-                                                {aiEnabled && (
-                                                    <button
-                                                        type="button"
-                                                        title={t('ai_assistant.title')}
-                                                        className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20"
-                                                        onClick={() => setMobileToolDrawer('ai')}
-                                                    >
-                                                        <SparklesIcon className="h-4 w-4"/>
-                                                    </button>
-                                                )}
-                                                {fileSystemEnabled && (
-                                                    <button
-                                                        type="button"
-                                                        title={t('fs.title')}
-                                                        className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20"
-                                                        onClick={() => setMobileToolDrawer('fileSystem')}
-                                                    >
-                                                        <FolderIcon className="h-4 w-4"/>
-                                                    </button>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    title={t('menus.resource.submenus.snippet')}
-                                                    className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20"
-                                                    onClick={() => setMobileToolDrawer('snippet')}
-                                                >
-                                                    <FolderCode className="h-4 w-4"/>
-                                                </button>
-                                            </div>
-                                        </div>
-                                        {searchOpen && (
-                                            <div className="mt-1">
-                                                {renderSearchBox(true)}
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-
-                                <div className={cn(
-                                    'relative min-h-0 overflow-hidden',
-                                    isMobile && mobileTerminalBodyHeight !== undefined ? 'flex-none' : 'flex-1',
-                                    isMobile ? 'p-1' : 'p-2'
-                                )}
-                                     style={{
-                                         backgroundColor: accessTheme?.theme?.value['background'],
-                                         height: isMobile && mobileTerminalBodyHeight !== undefined ? mobileTerminalBodyHeight : undefined,
-                                     }}
-                                >
-                                    {!isMobile && (
-                                        <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-2">
-                                            <div
-                                                className="flex items-center gap-1 rounded bg-white/80 px-2 py-1 text-[11px] text-gray-700 shadow dark:bg-black/60 dark:text-gray-200"
-                                            >
-                                                <span>Ping</span>
-                                                <span className={clsx('font-semibold', pingColorClass)}>
-                                                    {pingDelay === null ? '--' : `${pingDelay} ms`}
-                                                </span>
-                                            </div>
-                                            {searchOpen && renderSearchBox()}
-                                        </div>
-                                    )}
-                                    <div className={'h-full min-h-0 w-full overflow-hidden'} ref={divRef}/>
-                                    {preConnect && (
-                                        <TerminalPreConnect
-                                            state={preConnect}
-                                            onSubmit={handleAuthSubmit}
-                                            onCancel={handleAuthCancel}
-                                        />
-                                    )}
-                                </div>
-
-                                {isMobile && (
-                                    <div
-                                        ref={mobileBottomControlsRef}
-                                        className="shrink-0 border-t border-white/10 bg-[#1b1b1b] px-1.5 py-1"
-                                        style={{paddingBottom: 'max(env(safe-area-inset-bottom), 4px)'}}
-                                    >
-                                        <div className="grid grid-cols-6 gap-1">
-                                            {mobileShortcutKeys.map((item) => (
-                                                <button
-                                                    key={item.title}
-                                                    type="button"
-                                                    title={item.title}
-                                                    className="flex h-8 min-w-0 items-center justify-center rounded bg-white/10 px-1 text-center text-[10px] font-medium leading-none text-white transition-colors active:bg-white/20"
-                                                    onPointerDown={(event) => handleMobileShortcutPointerDown(event, item.data)}
-                                                    onClick={(event) => handleMobileShortcutClick(event, item.data)}
-                                                >
-                                                    {item.label}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-
-                            <SessionWatermark watermark={session?.watermark}/>
-                        </div>
-                    </ResizablePanel>
-                    {!isMobile && (statsEnabled || aiEnabled) ? (
-                        <>
-                            <ResizableHandle withHandle className={clsx(!statsOpen && !aiOpen && 'hidden')}/>
-                            <ResizablePanel
-                                ref={toolPanelRef}
-                                collapsible
-                                collapsedSize="0px"
-                                defaultSize="0px"
-                                minSize="340px"
-                                maxSize="640px"
-                                groupResizeBehavior="preserve-pixel-size"
-                                order={2}
-                                id={'terminal-tool'}
-                                className={'relative h-full min-h-0 overflow-hidden'}
+                <div className={'relative h-full'}>
+                    <div className={'flex h-full min-h-0 flex-col overflow-hidden'}>
+                        {isMobile && (
+                            <div
+                                ref={mobileTopControlsRef}
+                                className="shrink-0 border-b border-white/10 bg-[#1E1F22] px-1.5 py-1 text-white"
                             >
-                                {statsEnabled && (statsOpen || statsPanelMounted) ? (
-                                    <div className={clsx('h-full', !statsOpen && 'hidden')} aria-hidden={!statsOpen} inert={!statsOpen}>
-                                        <AccessStats sessionId={session?.id ?? ''} open={statsOpen}/>
+                                <div className="flex min-h-8 flex-wrap items-center gap-1.5">
+                                    <div
+                                        className="flex shrink-0 items-center gap-1 rounded bg-black/40 px-1.5 py-0.5 text-[10px] text-gray-200 shadow"
+                                    >
+                                        <span>Ping</span>
+                                        <span className={clsx('font-semibold', pingColorClass)}>
+                                            {pingDelay === null ? '--' : `${pingDelay} ms`}
+                                        </span>
                                     </div>
-                                ) : null}
-                                {aiEnabled && (aiOpen || aiPanelMounted) ? (
-                                    <div className={clsx('h-full', !aiOpen && 'hidden')} aria-hidden={!aiOpen} inert={!aiOpen}>
-                                        <AIAssistant
-                                            embedded
-                                            assetId={assetId}
-                                            assetName={session?.assetName}
-                                            open={Boolean(session?.id)}
-                                            onClose={() => setDesktopAiOpen(false)}
-                                        />
-                                    </div>
-                                ) : null}
-                            </ResizablePanel>
-                        </>
-                    ) : null}
-
-                </ResizablePanelGroup>
-
-                {!isMobile &&
-                    <div className={'w-10 shrink-0 bg-[#1E1F22] flex flex-col items-center border'}>
-                        <div className={'flex-grow py-4 space-y-6 cursor-pointer'}>
-                            <div title={t('access.terminal.search')}>
-                                <SearchIcon className={clsx('h-4 w-4', searchOpen && 'text-blue-500')}
+                                    <div className="ml-auto flex max-w-full flex-wrap items-center gap-1">
+                                        <button
+                                            type="button"
+                                            title={t('access.terminal.search')}
+                                            className={cn(
+                                                'flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20',
+                                                searchOpen && 'text-blue-400'
+                                            )}
                                             onClick={() => setSearchOpen(!searchOpen)}
-                                />
+                                        >
+                                            <SearchIcon className="h-4 w-4"/>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            title={t('access.terminal.clear')}
+                                            className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20"
+                                            onClick={handleClearTerminal}
+                                        >
+                                            <EraserIcon className="h-4 w-4"/>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            title={t('access.session.share.action')}
+                                            className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20"
+                                            onClick={() => setSharerOpen(true)}
+                                        >
+                                            <Share2Icon className="h-4 w-4"/>
+                                        </button>
+                                        {aiEnabled && (
+                                            <button
+                                                type="button"
+                                                title={t('ai_assistant.title')}
+                                                className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20"
+                                                onClick={() => setMobileToolDrawer('ai')}
+                                            >
+                                                <SparklesIcon className="h-4 w-4"/>
+                                            </button>
+                                        )}
+                                        {hostToolsEnabled && HOST_TOOLS.map(({key, Icon}) => (
+                                            <button
+                                                key={key}
+                                                type="button"
+                                                aria-label={t(`access.host_tools.${key}`)}
+                                                title={t(`access.host_tools.${key}`)}
+                                                className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white"
+                                                onClick={() => setMobileToolDrawer(key)}
+                                            >
+                                                <Icon className="h-4 w-4"/>
+                                            </button>
+                                        ))}
+                                        {fileSystemEnabled && (
+                                            <button
+                                                type="button"
+                                                title={t('fs.title')}
+                                                className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20"
+                                                onClick={() => setMobileToolDrawer('fileSystem')}
+                                            >
+                                                <FolderIcon className="h-4 w-4"/>
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            title={t('menus.resource.submenus.snippet')}
+                                            className="flex h-7 w-7 items-center justify-center rounded bg-white/10 text-white transition-colors active:bg-white/20"
+                                            onClick={() => setMobileToolDrawer('snippet')}
+                                        >
+                                            <FolderCode className="h-4 w-4"/>
+                                        </button>
+                                    </div>
+                                </div>
+                                {searchOpen && (
+                                    <div className="mt-1">
+                                        {renderSearchBox(true)}
+                                    </div>
+                                )}
                             </div>
-                            <div title={t('access.terminal.clear')}>
-                                <EraserIcon className={'h-4 w-4'} onClick={handleClearTerminal}/>
-                            </div>
-                            <Share2Icon className={'h-4 w-4'} onClick={() => setSharerOpen(true)}/>
-                            {aiEnabled && (
-                                <SparklesIcon className={clsx('h-4 w-4', aiOpen && 'text-blue-500')}
-                                              onClick={() => {
-                                                  setDesktopAiOpen(!aiOpen);
-                                              }}
+                        )}
+
+                        <div className={cn(
+                            'relative min-h-0 overflow-hidden',
+                            isMobile && mobileTerminalBodyHeight !== undefined ? 'flex-none' : 'flex-1',
+                            isMobile ? 'p-1' : 'p-2'
+                        )}
+                             style={{
+                                 backgroundColor: accessTheme?.theme?.value['background'],
+                                 height: isMobile && mobileTerminalBodyHeight !== undefined ? mobileTerminalBodyHeight : undefined,
+                             }}
+                        >
+                            {!isMobile && (
+                                <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-2">
+                                    <div
+                                        className="flex items-center gap-1 rounded bg-white/80 px-2 py-1 text-[11px] text-gray-700 shadow dark:bg-black/60 dark:text-gray-200"
+                                    >
+                                        <span>Ping</span>
+                                        <span className={clsx('font-semibold', pingColorClass)}>
+                                            {pingDelay === null ? '--' : `${pingDelay} ms`}
+                                        </span>
+                                    </div>
+                                    {searchOpen && renderSearchBox()}
+                                </div>
+                            )}
+                            <div className={'h-full min-h-0 w-full overflow-hidden'} ref={divRef}/>
+                            {preConnect && (
+                                <TerminalPreConnect
+                                    state={preConnect}
+                                    onSubmit={handleAuthSubmit}
+                                    onCancel={handleAuthCancel}
                                 />
                             )}
-                            {fileSystemEnabled && (
-                                <FolderIcon className={'h-4 w-4'} onClick={() => {
-                                    setFileSystemOpen(true);
-                                    setPreFileSystemOpen(true);
-                                }}/>
-                            )}
-                            {statsEnabled && (
-                                <ActivityIcon className={clsx('h-4 w-4', statsOpen && 'text-blue-500')}
-                                              onClick={() => {
-                                                  setDesktopStatsOpen(!statsOpen);
-                                              }}
-                                />
-                            )}
-                            <FolderCode className={'h-4 w-4'} onClick={() => setSnippetOpen(true)}/>
                         </div>
+
+                        {isMobile && (
+                            <div
+                                ref={mobileBottomControlsRef}
+                                className="shrink-0 border-t border-white/10 bg-[#1b1b1b] px-1.5 py-1"
+                                style={{paddingBottom: 'max(env(safe-area-inset-bottom), 4px)'}}
+                            >
+                                <div className="grid grid-cols-6 gap-1">
+                                    {mobileShortcutKeys.map((item) => (
+                                        <button
+                                            key={item.title}
+                                            type="button"
+                                            title={item.title}
+                                            className="flex h-8 min-w-0 items-center justify-center rounded bg-white/10 px-1 text-center text-[10px] font-medium leading-none text-white transition-colors active:bg-white/20"
+                                            onPointerDown={(event) => handleMobileShortcutPointerDown(event, item.data)}
+                                            onClick={(event) => handleMobileShortcutClick(event, item.data)}
+                                        >
+                                            {item.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
-                }
-            </div>
+
+                    <SessionWatermark watermark={session?.watermark}/>
+                </div>
+            </AccessTerminalSidebar>
 
             <SnippetSheet
                 onClose={() => {
@@ -1175,6 +1066,28 @@ const AccessTerminal = ({assetId, standalone = false, active: activeProp}: Props
                     onClose={() => setMobileToolDrawer(null)}
                     getContainer={drawerGetContainer}
                 />
+            )}
+
+            {isMobile && hostToolsEnabled && session && (
+                <Drawer
+                    placement="bottom"
+                    size={MOBILE_TOOL_DRAWER_SIZE}
+                    open={active && !!mobileHostTool}
+                    title={mobileHostTool && t(`access.host_tools.${mobileHostTool}`)}
+                    onClose={() => setMobileToolDrawer(null)}
+                    getContainer={drawerGetContainer}
+                    styles={{body: {padding: 0}}}
+                >
+                    {mobileHostTool && (
+                        <AccessHostTool
+                            tool={mobileHostTool}
+                            sessionId={session.id}
+                            active={active}
+                            readOnly={session.readonly}
+                            showTitle={false}
+                        />
+                    )}
+                </Drawer>
             )}
 
             {fileSystemEnabled && (

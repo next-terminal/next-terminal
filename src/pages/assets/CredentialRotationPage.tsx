@@ -1,21 +1,23 @@
 import {rotationMessage} from "./rotation-message";
 import Disabled from "@/components/Disabled";
 import {useLicense} from "@/hook/LicenseContext";
-import credentialRotationApi, {RotationLog, RotationPolicy} from "@/api/credential-rotation-api";
+import credentialRotationApi, {RotationLog, RotationPolicy, RotationTask} from "@/api/credential-rotation-api";
 import NButton from "@/components/NButton";
 import NTable, {type NColumn, type NTableActionType} from "@/components/NTable";
+import RotationSubmitModal from "@/pages/assets/RotationSubmitModal";
+import RotationResultModal from "@/pages/assets/RotationResultModal";
 import RotationPolicyModal from "@/pages/assets/RotationPolicyModal";
 import {getSort} from "@/utils/sort";
-import {useMutation} from "@tanstack/react-query";
-import {App, Button, Popconfirm, Space, Switch, Tabs, Tag, Tooltip} from "antd";
+import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {Alert, App, Button, Popconfirm, Space, Switch, Table, Tabs, Tag, Tooltip} from "antd";
 import {useRef, useState} from 'react';
 import {useTranslation} from "react-i18next";
 
 const api = credentialRotationApi;
 
 const scopeTypeLabels: Record<string, string> = {
-    asset: 'menus.resource.submenus.asset',
-    credential: 'menus.resource.submenus.credential',
+    asset: 'assets.rotation.local_account',
+    credential: 'assets.rotation.shared_credential',
 };
 
 const PolicyTable = () => {
@@ -86,7 +88,7 @@ const PolicyTable = () => {
             render: (value, record) => {
                 const label = t(scopeTypeLabels[value] ?? '');
                 if ((record.scopeIds?.length || 0) === 0) {
-                    return <span>{t('assets.rotation.scope_all')}</span>;
+                    return <span>{t('assets.rotation.local_scope_empty')}</span>;
                 }
                 return (
                     <Tooltip title={record.scopeIds?.join('、')}>
@@ -318,24 +320,71 @@ const LogTable = () => {
 const CredentialRotationPage = () => {
     const {t} = useTranslation();
     const {license, isLoading} = useLicense();
+    const enabled = !isLoading && license.hasPremiumFeatures();
+    const [rotationTask, setRotationTask] = useState<RotationTask>();
+    const [submitting, setSubmitting] = useState(false);
+    const [tab, setTab] = useState('tasks');
+    const [page, setPage] = useState(1);
+    const queryClient = useQueryClient();
+    const tasks = useQuery({
+        queryKey: ['credential-rotation-tasks', page],
+        queryFn: () => api.getTasks(page),
+        enabled: enabled && tab === 'tasks',
+        refetchInterval: 2000,
+    });
 
     return (
-        <Disabled feature="credential_rotation" disabled={isLoading || !license.hasPremiumFeatures()}>
+        <Disabled feature="credential_rotation" disabled={!enabled}>
             <Tabs
-                defaultActiveKey="policies"
+                activeKey={tab}
+                onChange={setTab}
+                tabBarExtraContent={<Button type="primary" disabled={!enabled} onClick={() => setSubmitting(true)}>
+                    {t('assets.rotation.manual_task')}
+                </Button>}
                 items={[
                     {
-                        key: 'policies',
-                        label: t('assets.rotation.policies_tab'),
-                        children: <PolicyTable/>,
+                        key: 'tasks',
+                        label: t('assets.rotation.task_records'),
+                        children: <>
+                            {tasks.isError && <div className="mb-3">
+                                <Alert type="warning" showIcon title={t('assets.rotation.task_poll_failed')}/>
+                            </div>}
+                            <Table<RotationTask>
+                                rowKey="id"
+                                loading={tasks.isPending}
+                                dataSource={tasks.data?.items ?? []}
+                                pagination={{
+                                    current: page, total: tasks.data?.total, pageSize: tasks.data?.pageSize ?? 20,
+                                    showSizeChanger: false, onChange: setPage,
+                                }}
+                                columns={[
+                                    {title: t('general.created_at'), dataIndex: 'createdAt',
+                                        render: (value: number, task) => new Date(task.scheduledAt ?? value).toLocaleString()},
+                                    {title: t('assets.rotation.trigger_label'), dataIndex: 'triggerType',
+                                        render: (value: RotationTask['triggerType']) => t(`assets.rotation.trigger.${value}`)},
+                                    {title: t('assets.rotation.operator'), dataIndex: 'operator'},
+                                    {title: t('general.status'), dataIndex: 'status',
+                                        render: (status: RotationTask['status']) => <Tag>{t(`assets.rotation.task_status.${status}`)}</Tag>},
+                                    {title: t('assets.rotation.targets'), render: (_, task) => `${task.attempted} / ${task.total}`},
+                                    {title: t('actions.label'), render: (_, task) => <Button type="link" onClick={() => setRotationTask(task)}>
+                                        {t('assets.rotation.task_details')}
+                                    </Button>},
+                                ]}
+                            />
+                        </>,
                     },
-                    {
-                        key: 'logs',
-                        label: t('assets.rotation.logs_tab'),
-                        children: <LogTable/>,
-                    },
+                    {key: 'policies', label: t('assets.rotation.policies_tab'), children: <PolicyTable/>},
+                    {key: 'logs', label: t('assets.rotation.logs_tab'), children: <LogTable/>},
                 ]}
             />
+            {submitting && <RotationSubmitModal onClose={() => setSubmitting(false)} onSubmit={task => {
+                setSubmitting(false);
+                setTab('tasks');
+                setPage(1);
+                setRotationTask(task);
+                void queryClient.invalidateQueries({queryKey: ['credential-rotation-tasks']});
+            }}/>}
+            <RotationResultModal task={rotationTask} handleCancel={() => setRotationTask(undefined)}/>
         </Disabled>
     );
 }

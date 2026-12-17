@@ -64,6 +64,7 @@ const CaptchaChallenge = ({purpose = 'login', disabled, value, onChange, open: c
             {t(verified ? 'account.captcha_ui.verified' : 'account.captcha_ui.start')}
         </Button>}
         <Modal title={t('account.captcha_ui.title')} open={open} centered width={364}
+            focusable={{focusTriggerAfterClose: purpose !== 'sms'}}
             footer={null} closable={!busy} keyboard={!busy} mask={{closable: !busy}}
             onCancel={() => {if (!busy) setOpen(false);}}>
             {error && <div className="mb-3"><Alert type="error" showIcon title={getLocalizedErrorMessage(error, t)}/></div>}

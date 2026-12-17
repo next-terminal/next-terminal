@@ -138,6 +138,7 @@ export interface TreeDataNodeWithExtra {
 }
 
 interface Extra {
+    alias?: string;
     protocol: string;
     logo: string;
     status: string;

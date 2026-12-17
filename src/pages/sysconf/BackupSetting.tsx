@@ -22,7 +22,6 @@ import {
 import {useMutation, useQuery} from "@tanstack/react-query";
 import dayjs from "dayjs";
 import {Download, Play, RefreshCw, RotateCcw, Save, Trash2, Upload} from "lucide-react";
-import requests from "@/api/core/requests";
 import backupApi, {BackupConfigUpdate, BackupFile, BackupSuccessActions} from "@/api/backup-api";
 import {useTranslation} from "react-i18next";
 import {backupTaskMessage} from './backup-task-message';
@@ -120,7 +119,6 @@ const BackupSetting = () => {
     const [form] = Form.useForm();
     const [messageApi, contextHolder] = message.useMessage();
     const [activeTaskId, setActiveTaskId] = useState('');
-    const [legacyImporting, setLegacyImporting] = useState(false);
     const [createBackupModalOpen, setCreateBackupModalOpen] = useState(false);
     const [hasSavedSecret, setHasSavedSecret] = useState({
         s3SecretAccessKey: false,
@@ -345,27 +343,6 @@ const BackupSetting = () => {
             enabled: true,
         };
         await testWebDAVMutation.mutateAsync(action);
-    };
-
-    const handleLegacyImport = (files: FileList | null) => {
-        if (!files || !files[0]) {
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = async () => {
-            if (!reader.result) {
-                return;
-            }
-            const backup = JSON.parse(reader.result.toString());
-            setLegacyImporting(true);
-            try {
-                await requests.post('/admin/backup/import', backup);
-                messageApi.success(t('settings.backup.restore_success'), 3);
-            } finally {
-                setLegacyImporting(false);
-            }
-        };
-        reader.readAsText(files[0]);
     };
 
     const handleCreateBackup = () => {
@@ -819,37 +796,6 @@ const BackupSetting = () => {
                     loading={filesQuery.isLoading || filesQuery.isFetching}
                     scroll={{x: 980}}
                     pagination={{pageSize: 10}}
-                />
-
-                <Collapse
-                    items={[
-                        {
-                            key: 'legacy',
-                            label: t('settings.backup.legacy_import'),
-                            children: (
-                                <Space orientation="vertical">
-                                    <Alert type="warning"
-                                           title={t('settings.backup.legacy_import_tip')}/>
-                                    <Space>
-                                        <Button loading={legacyImporting} icon={<Upload size={16}/>} onClick={() => {
-                                            document.getElementById('legacy-backup-upload')?.click();
-                                        }}>
-                                            {t('settings.backup.recovery')}
-                                        </Button>
-                                        <input type="file"
-                                               id="legacy-backup-upload"
-                                               style={{display: 'none'}}
-                                               accept={".json"}
-                                               onChange={async (e) => {
-                                                   handleLegacyImport(e.target.files);
-                                                   e.target.value = '';
-                                               }}
-                                        />
-                                    </Space>
-                                </Space>
-                            ),
-                        },
-                    ]}
                 />
             </Space>
         </div>

@@ -1,5 +1,5 @@
 import React, {Key} from 'react';
-import {Tooltip, Tree, Typography} from 'antd';
+import {ConfigProvider, Tooltip, Tree, Typography} from 'antd';
 import {TreeDataNodeWithExtra} from '@/api/portal-api';
 import {cn} from '@/lib/utils';
 import clsx from 'clsx';
@@ -28,12 +28,12 @@ const AssetTree = React.memo(({
             return undefined;
         }
         if (node.extra?.logo) {
-            return <img className={'h-4 w-4'} src={node.extra?.logo} alt={'logo'}/>;
+            return <img className={'h-4 w-4 shrink-0'} src={node.extra?.logo} alt={'logo'}/>;
         }
         return (
             <div
                 className={clsx(
-                    `w-4 h-4 rounded flex items-center justify-center text-white`,
+                    `w-4 h-4 shrink-0 rounded flex items-center justify-center text-white`,
                     getImgColor(node.extra?.protocol ?? '')
                 )}
                 style={{
@@ -46,38 +46,54 @@ const AssetTree = React.memo(({
     };
 
     return (
-        <Tree
-            titleRender={(node) => {
-                const strTitle = node.title as string;
+        <ConfigProvider theme={{components: {Tree: {indentSize: 16}}}}>
+            <Tree
+                blockNode
+                className="[contain:inline-size]"
+                classNames={{
+                    item: '[&>.ant-tree-node-content-wrapper]:min-w-0 [&>.ant-tree-node-content-wrapper:has(.access-asset-group-title)]:ps-[4px]',
+                }}
+                titleRender={(node) => {
+                    const title = node.title as string;
 
-                if (!node.isLeaf) {
-                    return strTitle;
-                }
+                    if (!node.isLeaf) {
+                        return (
+                            <Tooltip title={title}>
+                                <span className="access-asset-group-title block truncate">{title}</span>
+                            </Tooltip>
+                        );
+                    }
 
-                return (
-                    <Tooltip title={
-                        <Typography.Paragraph copyable style={{margin: 0}}>
-                            {node.extra?.network}
-                        </Typography.Paragraph>
-                    }>
-                        <div
-                            className={cn('flex items-center gap-1',
-                                node.extra?.status === 'inactive' && 'filter grayscale'
-                            )}
-                            onDoubleClick={() => onNodeDoubleClick(node)}
-                        >
-                            {renderLogo(node)}
-                            <div className={cn(node.extra?.status === 'inactive' && 'text-gray-500')}>
-                                <span className={'inline-block whitespace-nowrap'}>{strTitle}</span>
+                    const inactive = node.extra?.status === 'inactive';
+                    const network = node.extra?.network;
+                    return (
+                        <Tooltip title={
+                            <>
+                                <div className="break-words">{title}</div>
+                                {network && (
+                                    <Typography.Paragraph copyable style={{margin: 0}}>
+                                        {network}
+                                    </Typography.Paragraph>
+                                )}
+                            </>
+                        }>
+                            <div
+                                className={cn('flex items-center gap-1', inactive && 'grayscale')}
+                                onDoubleClick={() => onNodeDoubleClick(node)}
+                            >
+                                {renderLogo(node)}
+                                <span className={cn('min-w-0 truncate', inactive && 'text-gray-500')}>
+                                    {title}
+                                </span>
                             </div>
-                        </div>
-                    </Tooltip>
-                );
-            }}
-            treeData={treeData}
-            onExpand={onExpand}
-            expandedKeys={expandedKeys}
-        />
+                        </Tooltip>
+                    );
+                }}
+                treeData={treeData}
+                onExpand={onExpand}
+                expandedKeys={expandedKeys}
+            />
+        </ConfigProvider>
     );
 });
 

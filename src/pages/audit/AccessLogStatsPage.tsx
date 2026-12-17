@@ -112,7 +112,7 @@ const AccessLogStatsPage = () => {
         },
         ...websites.map(website => ({
             value: website.id,
-            label: `${website.name} (${website.domain})`,
+            label: `${website.name} (${website.domains.join(', ')})`,
         })),
     ];
 

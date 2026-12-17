@@ -1,4 +1,4 @@
-import {externalLinks} from "@/config/external-links";
+import {useReleaseFeatures} from "@/config/release-features";
 import {App, Button, Card, Col, Descriptions, Form, Input, Radio, Row, Space, Spin, Typography} from "antd";
 import dayjs from "dayjs";
 import {useMutation, useQuery} from "@tanstack/react-query";
@@ -20,6 +20,7 @@ const bindingTypeKey = 'license-binding-type';
 const LicenseSetting = () => {
 
     const {isMobile} = useMobile();
+    const release = useReleaseFeatures();
     const {message} = App.useApp();
     const [form] = Form.useForm();
     const bindingType = Form.useWatch(bindingTypeKey, form);
@@ -238,13 +239,9 @@ const LicenseSetting = () => {
                     <Spin spinning={queryMachineId.isLoading || queryProperties.isLoading}>
                         <Card
                             title={t('settings.license.license_binding_type')}
-                            extra={externalLinks.licensePortal && !licence.isOEM() &&
-                                <Button
-                                    type="link"
-                                    icon={<ExportOutlined/>}
-                                    href={externalLinks.licensePortal}
-                                    target={'_blank'}
-                                >
+                            extra={release.data?.licensePortalUrl && !licence.isOEM() &&
+                                <Button type="link" icon={<ExportOutlined/>}
+                                    href={release.data.licensePortalUrl} target="_blank" rel="noopener noreferrer">
                                     {t('settings.license.binding')}
                                 </Button>
                             }
@@ -335,13 +332,13 @@ const LicenseSetting = () => {
                                         {t('settings.license.import')}
                                     </Button>
 
-                                    <Button color="purple" variant="filled"
+                                    {release.features.licenseRequest && <Button color="purple" variant="filled"
                                             size={isMobile ? 'small' : 'middle'}
                                             loading={requestLicense.isPending}
                                             onClick={handleRequestLicense}
                                     >
                                         {t('settings.license.request')}
-                                    </Button>
+                                    </Button>}
                                 </Space>
                             </Form>
                         </Card>

@@ -14,9 +14,7 @@ const manualChunkGroups = [
         packages: [
             '@xterm/xterm',
             '@xterm/addon-fit',
-            '@xterm/addon-search',
-            '@xterm/addon-canvas',
-            '@xterm/addon-webgl'
+            '@xterm/addon-search'
         ]
     },
     {name: 'charts', packages: ['recharts']},
@@ -42,13 +40,12 @@ export default defineConfig(({mode}) => {
                     injectRegister: false,
                     manifest: {
                         name: '{{.SystemName}}',
+                        short_name: '{{.SystemName}}',
                         description: '',
                         background_color: '#313131',
                         icons: [
                             {
                                 src: '/api/logo',
-                                sizes: '512x512',
-                                type: 'image/png',
                                 purpose: "any"
                             },
                         ]

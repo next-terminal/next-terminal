@@ -7,6 +7,7 @@ import HeaderView from "@/pages/assets/website-drawer/HeaderView";
 import PublicView from "@/pages/assets/website-drawer/PublicView";
 import TempAllowView from "@/pages/assets/website-drawer/TempAllowView";
 import WebsiteBasicFields from "@/pages/assets/website-drawer/WebsiteBasicFields";
+import RequestRulesView from "@/pages/assets/website-drawer/RequestRulesView";
 import WebsiteModifyResponseView from "@/pages/assets/WebsiteModifyResponseView";
 import ConnectionView from "@/pages/assets/website-drawer/ConnectionView";
 import {
@@ -16,7 +17,7 @@ import {
   WebsiteBasicFormData
 } from "@/pages/assets/website-drawer/basic";
 import {WebsiteFormData} from "@/pages/assets/website-drawer/types";
-import {normalizePublicIPRules, parseURL} from "@/pages/assets/website-drawer/utils";
+import {normalizePublicRuleGroups, parseURL} from "@/pages/assets/website-drawer/utils";
 import {useMutation} from "@tanstack/react-query";
 import {App, Button, Drawer, Form, Input, Space, Tabs} from 'antd';
 import dayjs from "dayjs";
@@ -44,12 +45,14 @@ const WebsiteDrawer: React.FC<WebsiteDrawerProps> = ({
   const {t} = useTranslation();
   const {license, isLoading: licenseLoading} = useLicense();
   const hasPremiumFeatures = !licenseLoading && license.hasPremiumFeatures();
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<WebsiteBasicFormData>();
+  const [activeTab, setActiveTab] = useState("basic");
   const [websiteData, setWebsiteData] = useState<Partial<WebsiteFormData>>();
 
   useEffect(() => {
     if (!open) {
       setWebsiteData(undefined);
+      setActiveTab("basic");
       form.resetFields();
     }
   }, [open, form]);
@@ -75,7 +78,7 @@ const WebsiteDrawer: React.FC<WebsiteDrawerProps> = ({
         originTimeout: normalizeOriginTimeout(website.originTimeout),
         public: website.public ? {
           ...website.public,
-          ip: normalizePublicIPRules(website.public.ip),
+          ruleGroups: normalizePublicRuleGroups(website.public.ruleGroups ?? []),
           timeLimit: !!(website.public.expiredAt && website.public.expiredAt > 0),
           expiredAt: website.public.expiredAt && website.public.expiredAt > 0
             ? dayjs(website.public.expiredAt)
@@ -109,13 +112,10 @@ const WebsiteDrawer: React.FC<WebsiteDrawerProps> = ({
       ...(websiteData?.public || defaults.public),
       ...(values.public || {}),
       enabled: values.public?.enabled ?? false,
-      ip: normalizePublicIPRules(values.public?.ip ?? websiteData?.public?.ip ?? defaults.public?.ip),
+      ruleGroups: normalizePublicRuleGroups(values.public?.ruleGroups ?? websiteData?.public?.ruleGroups ?? []),
       expiredAt: values.public?.timeLimit && publicExpiredAt && dayjs.isDayjs(publicExpiredAt)
         ? publicExpiredAt.valueOf()
-        : 0,
-      countries: values.public?.countries ?? websiteData?.public?.countries ?? [],
-      provinces: values.public?.provinces ?? websiteData?.public?.provinces ?? [],
-      cities: values.public?.cities ?? websiteData?.public?.cities ?? []
+        : 0
     };
     const submitData: any = {
       ...websiteData,
@@ -128,6 +128,14 @@ const WebsiteDrawer: React.FC<WebsiteDrawerProps> = ({
       originHostMode,
       originHostCustom: originHostMode === 'custom' ? originHostCustom : '',
       insecureSkipVerify: values.scheme === 'https' ? values.insecureSkipVerify ?? false : false,
+      requestRules: (values.requestRules ?? websiteData?.requestRules ?? []).map(rule => {
+        const {path, methods, action, status} = rule;
+        const match = {path, methods: methods ?? [], action, status};
+        if (action === 'redirect') {
+          return {...match, targetPath: rule.targetPath};
+        }
+        return status === 204 ? match : {...match, contentType: rule.contentType, body: rule.body};
+      }),
       modifyRules: values.modifyRules || websiteData?.modifyRules || [],
       targetUrl: `${values.scheme}://${values.host}:${values.port}`,
     };
@@ -204,6 +212,12 @@ const WebsiteDrawer: React.FC<WebsiteDrawerProps> = ({
       forceRender: true
     },
     {
+      key: 'request-rules',
+      label: t('assets.request_rules.title'),
+      children: <RequestRulesView/>,
+      forceRender: true
+    },
+    {
       key: 'modify-response',
       label: t('assets.modify_response'),
       children: (
@@ -225,14 +239,20 @@ const WebsiteDrawer: React.FC<WebsiteDrawerProps> = ({
       destroyOnHidden={true}
       extra={drawerExtra}
     >
-      <Form autoComplete="off" form={form} clearOnDestroy={true} layout="vertical" onFinish={handleSubmit}>
+      <Form autoComplete="off" form={form} clearOnDestroy={true} layout="vertical" onFinish={handleSubmit}
+            onFinishFailed={({errorFields}) => {
+              if (errorFields.some(({name}) => name[0] === 'requestRules')) {
+                setActiveTab('request-rules');
+              }
+            }}>
         <Form.Item hidden={true} name="id">
           <Input/>
         </Form.Item>
         <Tabs
           tabPlacement="start"
           items={tabsItems}
-          defaultActiveKey="basic"
+          activeKey={activeTab}
+          onChange={setActiveTab}
         />
       </Form>
     </Drawer>

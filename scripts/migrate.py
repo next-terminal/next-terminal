@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Next Terminal 数据库迁移工具
+数据库迁移工具
 将 SQLite / MySQL 数据迁移到 PostgreSQL
 """
 
@@ -622,7 +622,7 @@ def migrate_mysql(images: dict):
 def main():
     print()
     print("============================================")
-    print("   Next Terminal 数据库迁移工具")
+    print("   数据库迁移工具")
     print("   目标数据库：PostgreSQL")
     print("============================================")
     print()

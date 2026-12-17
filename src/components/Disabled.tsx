@@ -1,10 +1,12 @@
-import {externalLinks} from "@/config/external-links";
 import {type CSSProperties, type ReactNode, useId} from 'react';
 import {Button, theme} from 'antd';
-import {ArrowUpRight, CheckCircle2, Sparkles} from 'lucide-react';
+import {ArrowRight, CheckCircle2, Sparkles} from 'lucide-react';
 import {useTranslation} from 'react-i18next';
 import {cn} from '@/lib/utils';
 import type {DisabledFeature} from './disabled-features';
+import {useQuery} from '@tanstack/react-query';
+import {useNavigate} from 'react-router-dom';
+import accountApi from '@/api/account-api';
 
 interface Props {
     disabled?: boolean;
@@ -17,6 +19,11 @@ interface Props {
 
 const Disabled = ({disabled, feature, compact = false, children, className, style}: Props) => {
     const {t} = useTranslation();
+    const navigate = useNavigate();
+    const infoQuery = useQuery({queryKey: ['info'], queryFn: accountApi.getUserInfo, enabled: !!disabled});
+    const account = infoQuery.data;
+    const canManageLicense = account?.type === 'super-admin' || (account?.type === 'admin' &&
+        account.permissions?.some(permission => permission.method.toUpperCase() === 'GET' && permission.path === '/api/admin/license') === true);
     const {token} = theme.useToken();
     const titleId = useId();
 
@@ -60,11 +67,12 @@ const Disabled = ({disabled, feature, compact = false, children, className, styl
                 <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t pt-5"
                      style={{borderColor: token.colorBorderSecondary}}>
                     <p className="m-0 text-xs leading-5" style={{color: token.colorTextSecondary}}>
-                        {t('restricted_features.license_note')}
+                        {t(canManageLicense ? 'restricted_features.license_note' : 'restricted_features.contact_admin')}
                     </p>
-                    {externalLinks.pricing && <Button type="primary" href={externalLinks.pricing} target="_blank" rel="noopener noreferrer">
-                        {t('restricted_features.learn_more')}
-                        <ArrowUpRight size={15} aria-hidden="true"/>
+                    {canManageLicense && <Button type="primary"
+                        onClick={() => navigate('/setting?activeKey=maintenance&maintenanceActiveKey=license')}>
+                        {t('restricted_features.manage_license')}
+                        <ArrowRight size={15} aria-hidden="true"/>
                     </Button>}
                 </div>
             </div>

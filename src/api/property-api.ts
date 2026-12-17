@@ -2,6 +2,7 @@ import requests from "./core/requests";
 import strings from "../utils/strings";
 
 export interface LatestVersion {
+    enabled: boolean;
     currentVersion: string;
     latestVersion: string;
     upgrade: boolean;

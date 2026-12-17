@@ -15,6 +15,7 @@ export interface GeoDatabaseStatus {
 }
 
 export interface GeoDataDetail {
+    onlineUpdateEnabled: boolean;
     config: GeoDataConfig;
     database: GeoDatabaseStatus;
 }

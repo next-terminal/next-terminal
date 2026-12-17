@@ -19,14 +19,9 @@ export const getDefaultWebsiteData = (): Partial<WebsiteBasicFormData> => ({
         enabled: false
     },
     public: {
+        ruleGroups: [],
         enabled: false,
-        expiredAt: undefined,
-        countries: [],
-        provinces: [],
-        cities: [],
-		ipSetIds: [],
-        headerWhitelist: [],
-        pathWhitelist: []
+        expiredAt: undefined
     },
     tempAllow: {
         enabled: false,

@@ -339,15 +339,15 @@ const WebsitePage = () => {
         },
         {
             title: t('assets.domain'),
-            dataIndex: 'domain',
-            key: 'domain',
+            dataIndex: 'domains',
+            key: 'domains',
             width: isMobile ? 150 : 300,
             render: (_text, record) => {
                 return <div>
                     <Tag variant="filled" color={'blue'} className={cn(isMobile && 'text-xs')}>
                         {isMobile ?
-                            <div className="line-clamp-2">{record.domain}</div> :
-                            record.domain + ' -> ' + record.targetUrl
+                            <div className="line-clamp-2">{record.domains.join(', ')}</div> :
+                            record.domains.join(', ') + ' -> ' + record.targetUrl
                         }
                     </Tag>
                 </div>

@@ -213,41 +213,43 @@ const GeoDataSetting = () => {
                 </Upload.Dragger>
             </section>
 
-            <Divider/>
+            {detailQuery.data?.onlineUpdateEnabled && <>
+                <Divider/>
 
-            <section>
-                <Typography.Title level={5}>{t('settings.geodata.online_update')}</Typography.Title>
-                <Form form={form} layout="vertical" onFinish={saveConfig} initialValues={{autoUpdateEnabled: false}}>
-                    <Form.Item name="autoUpdateEnabled" label={t('settings.geodata.auto_update')} valuePropName="checked">
-                        <Switch/>
-                    </Form.Item>
-                    <Form.Item
-                        name="autoUpdateTime"
-                        label={t('settings.geodata.auto_update_time')}
-                        extra={t('settings.geodata.auto_update_time_tip')}
-                        rules={[{required: true}]}
-                    >
-                        <TimePicker format={timeFormat} allowClear={false}/>
-                    </Form.Item>
-                    <Space wrap>
-                        <Button htmlType="submit" type="primary" icon={<Save size={16}/>} loading={configMutation.isPending}>
-                            {t('actions.save')}
-                        </Button>
-                        <Button
-                            icon={<RefreshCw size={16}/>} loading={checkMutation.isPending}
-                            disabled={updating} onClick={() => checkMutation.mutate()}
+                <section>
+                    <Typography.Title level={5}>{t('settings.geodata.online_update')}</Typography.Title>
+                    <Form form={form} layout="vertical" onFinish={saveConfig} initialValues={{autoUpdateEnabled: false}}>
+                        <Form.Item name="autoUpdateEnabled" label={t('settings.geodata.auto_update')} valuePropName="checked">
+                            <Switch/>
+                        </Form.Item>
+                        <Form.Item
+                            name="autoUpdateTime"
+                            label={t('settings.geodata.auto_update_time')}
+                            extra={t('settings.geodata.auto_update_time_tip')}
+                            rules={[{required: true}]}
                         >
-                            {t('settings.geodata.check_update')}
-                        </Button>
-                        <Button
-                            icon={<CloudDownload size={16}/>} loading={updateMutation.isPending || updating}
-                            onClick={() => updateMutation.mutate()}
-                        >
-                            {t('settings.geodata.update_now')}
-                        </Button>
-                    </Space>
-                </Form>
-            </section>
+                            <TimePicker format={timeFormat} allowClear={false}/>
+                        </Form.Item>
+                        <Space wrap>
+                            <Button htmlType="submit" type="primary" icon={<Save size={16}/>} loading={configMutation.isPending}>
+                                {t('actions.save')}
+                            </Button>
+                            <Button
+                                icon={<RefreshCw size={16}/>} loading={checkMutation.isPending}
+                                disabled={updating} onClick={() => checkMutation.mutate()}
+                            >
+                                {t('settings.geodata.check_update')}
+                            </Button>
+                            <Button
+                                icon={<CloudDownload size={16}/>} loading={updateMutation.isPending || updating}
+                                onClick={() => updateMutation.mutate()}
+                            >
+                                {t('settings.geodata.update_now')}
+                            </Button>
+                        </Space>
+                    </Form>
+                </section>
+            </>}
             </div>
         </Disabled>
     </>;

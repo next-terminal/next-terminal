@@ -1,0 +1,43 @@
+.access-host-tool-scrollbar {
+    scrollbar-gutter: stable;
+}
+
+@media (forced-colors: none) {
+    .access-host-tool-scrollbar {
+        --host-tool-scrollbar-thumb: color-mix(in srgb, var(--muted-foreground) 48%, transparent);
+        --host-tool-scrollbar-thumb-hover: color-mix(in srgb, var(--muted-foreground) 78%, transparent);
+        scrollbar-width: thin;
+        scrollbar-color: var(--host-tool-scrollbar-thumb) transparent;
+    }
+
+    @supports selector(::-webkit-scrollbar) {
+        .access-host-tool-scrollbar {
+            scrollbar-width: auto;
+            scrollbar-color: auto;
+        }
+
+        .access-host-tool-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .access-host-tool-scrollbar::-webkit-scrollbar-track,
+        .access-host-tool-scrollbar::-webkit-scrollbar-corner {
+            background: transparent;
+        }
+
+        .access-host-tool-scrollbar::-webkit-scrollbar-thumb {
+            border: 1px solid transparent;
+            border-radius: 999px;
+            background: var(--host-tool-scrollbar-thumb) padding-box;
+        }
+
+        .access-host-tool-scrollbar::-webkit-scrollbar-thumb:hover,
+        .access-host-tool-scrollbar::-webkit-scrollbar-thumb:active {
+            background-color: var(--host-tool-scrollbar-thumb-hover);
+        }
+
+        .access-host-tool-scrollbar::-webkit-scrollbar-button {
+            display: none;
+        }
+    }
+}

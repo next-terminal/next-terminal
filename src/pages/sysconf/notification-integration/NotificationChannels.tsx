@@ -34,6 +34,7 @@ const channelIcons: Record<string, LucideIcon> = {
     feishu: MessageSquare,
     dingtalk: BellRing,
     webhook: Webhook,
+    telegram: Send,
 };
 
 const NotificationChannels = () => {
@@ -188,6 +189,7 @@ const NotificationChannelPanel = ({
     const {token} = theme.useToken();
     const [form] = Form.useForm();
     const isMail = channel.type === 'mail';
+    const isTelegram = channel.type === 'telegram';
     const isWebhook = channel.type === 'webhook';
     const isWeComApp = channel.type === 'wecomApp';
     const [testUser, setTestUser] = useState<string>();
@@ -353,7 +355,7 @@ const NotificationChannelPanel = ({
                             <Input disabled={!enabled} autoComplete="off" placeholder={t('settings.notification.wecom_app_to_user_placeholder')}/>
                         </Form.Item>
                     </>}
-                    {!isMail && !isWeComApp && <Form.Item
+                    {!isMail && !isWeComApp && !isTelegram && <Form.Item
                         name={['secretConfig', 'webhookUrl']}
                         label={isWebhook ? t('settings.notification.webhook_url') : t('settings.notification.robot_webhook_url')}
                         rules={[
@@ -363,6 +365,31 @@ const NotificationChannelPanel = ({
                     >
                         <Input disabled={!enabled} autoComplete="off" placeholder={robotWebhookPlaceholders[channel.type]}/>
                     </Form.Item>}
+                    {isTelegram && <>
+                        <Form.Item name={['secretConfig', 'botToken']} label="Bot Token"
+                            rules={[{required: enabled, whitespace: true, message: t('settings.notification.telegram_bot_token_required')}]}>
+                            <Input.Password disabled={!enabled} autoComplete="new-password"/>
+                        </Form.Item>
+                        <Form.Item name={['config', 'chatId']} label="Chat ID"
+                            rules={[{required: enabled, whitespace: true, message: t('settings.notification.telegram_chat_id_required')}]}>
+                            <Input disabled={!enabled} placeholder="-1001234567890 / @channel"/>
+                        </Form.Item>
+                        <Form.Item name={['secretConfig', 'proxyUrl']} label={t('settings.notification.telegram_proxy_url')}
+                            rules={[{validator: (_, value) => {
+                                if (!value || value === hiddenSecret) return Promise.resolve();
+                                try {
+                                    const url = new URL(value);
+                                    if (['http:', 'https:', 'socks5:'].includes(url.protocol) && url.hostname) return Promise.resolve();
+                                } catch { /* invalid URL */ }
+                                return Promise.reject(new Error(t('settings.notification.telegram_proxy_url_invalid')));
+                            }}]}>
+                            <Input.Password disabled={!enabled} autoComplete="new-password" placeholder="http://127.0.0.1:7890 / socks5://127.0.0.1:1080"/>
+                        </Form.Item>
+                        <Form.Item name={['config', 'apiUrl']} label={t('settings.notification.telegram_api_url')}
+                            extra={t('settings.notification.telegram_api_url_tip')} rules={[{validator: validateWebhookUrl}]}>
+                            <Input disabled={!enabled} placeholder="https://api.telegram.org"/>
+                        </Form.Item>
+                    </>}
                     {showSecret && <Form.Item name={['secretConfig', 'secret']} label={t('settings.notification.sign_secret')}>
                         <Input.Password disabled={!enabled} autoComplete="new-password" placeholder="SEC..."/>
                     </Form.Item>}
