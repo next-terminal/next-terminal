@@ -58,6 +58,13 @@ const DisplaySettings: React.FC<DisplaySettingsProps> = ({
       }} />
     </Form.Item>
             {protocol === 'rdp' && <>
+                    <Form.Item name={['attrs', 'remote-cursor']} label={t('settings.rdp.enable.remote_cursor')}>
+                        <Select placeholder={t('general.default')} options={[
+                            {value: '', label: t('general.default')},
+                            {value: 'show', label: t('general.enabled')},
+                            {value: 'hide', label: t('general.disabled')},
+                        ]}/>
+                    </Form.Item>
                     <Form.Item name={["attrs", "resize-method"]} label={t('assets.resize_method')}>
     <Select
           options={[{

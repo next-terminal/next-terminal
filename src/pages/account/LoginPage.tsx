@@ -1,5 +1,5 @@
+import {useBranding} from "@/hook/use-branding";
 import {getLocalizedErrorMessage} from '@/api/core/api-error';
-import brandingApi from "@/api/branding-api";
 import oidcApi from "@/api/oidc-api";
 import wechatWorkApi from "@/api/wechat-work-api";
 import { translateI18nToAntdLocale } from "@/helper/lang";
@@ -49,10 +49,7 @@ const LoginPage = () => {
     const navigate = useNavigate();
     let [searchParams] = useSearchParams();
 
-    let brandingQuery = useQuery({
-        queryKey: ['branding'],
-        queryFn: brandingApi.getBranding,
-    });
+    let brandingQuery = useBranding();
 
     const publicSecurityFiling = brandingQuery.data?.publicSecurityFiling?.trim();
     const publicSecurityFilingCode = publicSecurityFiling?.replace(/\D/g, '');

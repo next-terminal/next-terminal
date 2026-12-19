@@ -15,7 +15,7 @@ const authenticatorApps = [
 ];
 
 interface OTPBindingProps {
-    refetch: () => void
+    refetch: () => Promise<void>
 }
 
 interface ConfirmTotpValues {
@@ -36,13 +36,14 @@ const OTPBinding = ({refetch}: OTPBindingProps) => {
         queryKey: ['account', 'totp', hostname],
         queryFn: () => accountApi.reloadTotp(hostname),
         refetchOnWindowFocus: false,
+        gcTime: 0,
     });
 
     const confirmMutation = useMutation({
         mutationFn: (values: ConfirmTotpRequest) => accountApi.confirmTotp(values),
         onSuccess: () => {
             message.success(t('general.success'));
-            refetch();
+            return refetch();
         },
     });
 

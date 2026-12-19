@@ -7,7 +7,7 @@ import {Link} from "react-router-dom";
 import {useMobile} from "@/hook/use-mobile";
 import clsx from "clsx";
 import strings from "@/utils/strings";
-import {getCurrentUser} from "@/utils/permission";
+import {useCurrentUser} from "@/hook/use-current-user";
 import FacadeCompactSearch from "@/pages/facade/components/FacadeCompactSearch";
 
 const {Paragraph} = Typography;
@@ -65,7 +65,8 @@ const DatabaseAssetFacadePage = () => {
         pgHost: proxyInfo?.pgHost || proxyInfo?.host || '<proxy_host>',
         pgPort: proxyInfo?.pgPort || '<proxy_port>',
     };
-    const currentUsername = getCurrentUser()?.username || '<username>';
+    const {data: currentUser} = useCurrentUser();
+    const currentUsername = currentUser?.username || '<username>';
 
     const buildCommand = (asset: DatabaseAssetUser) => {
         if (asset.type === 'pg') {

@@ -1245,6 +1245,8 @@
     },
     "clipboard": "Clipboard",
     "combination_key": "Send Key Combination",
+    "show_remote_cursor": "Show remote cursor",
+    "hide_remote_cursor": "Hide remote cursor",
     "toggle_full_screen": "Toggle Full Screen",
     "required_auth": "Connection Authentication",
     "search": "Search",
@@ -1497,6 +1499,7 @@
     "mfa_authing": "Authenticating...",
     "mfa_auth_failed": "Authentication failed",
     "mfa_change_way": "Use another method",
+    "otp_session_changed": "OTP was set up in another session. Sign in again to continue.",
     "otp_required": "Set up an OTP authenticator before continuing.",
     "no_mfa_title": "Set up an authentication method",
     "no_mfa_subtitle": "No additional verification method is available. Enable OTP or a passkey, or bind email or phone in your profile. Email and SMS services must be configured by an administrator.",
@@ -2604,6 +2607,7 @@
     "rdp": {
       "setting": "RDP",
       "enable": {
+        "remote_cursor": "Show remote cursor (Web)",
         "wallpaper": "Enable Wallpaper",
         "theming": "Enable Themes",
         "font_smoothing": "Enable Font Smoothing",

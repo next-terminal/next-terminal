@@ -1,9 +1,10 @@
+import {useCurrentUser} from "@/hook/use-current-user";
+import {useBranding} from "@/hook/use-branding";
 import React from 'react';
-import {Badge, Popover, Spin, Tooltip} from 'antd';
+import {Badge, Popover, Tooltip} from 'antd';
 import {useQuery} from '@tanstack/react-query';
 import clsx from 'clsx';
 import brandingApi from '@/api/branding-api';
-import accountApi from '@/api/account-api';
 import propertyApi from '@/api/property-api';
 import {useLicense} from '@/hook/LicenseContext';
 import {useTranslation} from 'react-i18next';
@@ -20,14 +21,8 @@ interface LayoutSidebarLogoProps {
 const LayoutSidebarLogo: React.FC<LayoutSidebarLogoProps> = ({collapsed = false}) => {
     const {t} = useTranslation();
     const {license, isLoading: licenseLoading} = useLicense();
-    const brandingQuery = useQuery({
-        queryKey: ['branding'],
-        queryFn: brandingApi.getBranding,
-    });
-    const infoQuery = useQuery({
-        queryKey: ['infoQuery'],
-        queryFn: accountApi.getUserInfo,
-    });
+    const brandingQuery = useBranding();
+    const infoQuery = useCurrentUser();
     const canViewSettings = infoQuery.data?.menus?.some(menu => menu.checked && menu.key === 'setting') ?? false;
 
     const versionQuery = useQuery({
@@ -49,34 +44,32 @@ const LayoutSidebarLogo: React.FC<LayoutSidebarLogoProps> = ({collapsed = false}
     ) : null;
 
     return (
-        <Spin spinning={brandingQuery.isLoading}>
-            <div className={clsx('flex items-center gap-2 justify-center h-[60px]')}>
-                {logo && (
-                    updateVersion ? (
-                        <Popover
-                            content={<About compact/>}
-                            trigger="click"
-                            placement="rightTop"
+        <div className={clsx('flex items-center gap-2 justify-center h-[60px]')}>
+            {logo && (
+                updateVersion ? (
+                    <Popover
+                        content={<About compact/>}
+                        trigger="click"
+                        placement="rightTop"
+                    >
+                        <button
+                            type="button"
+                            aria-label={t('settings.about.update_available', {version: updateVersion})}
+                            className="flex shrink-0 cursor-pointer items-center"
                         >
-                            <button
-                                type="button"
-                                aria-label={t('settings.about.update_available', {version: updateVersion})}
-                                className="flex shrink-0 cursor-pointer items-center"
-                            >
-                                <Badge dot>{logo}</Badge>
-                            </button>
-                        </Popover>
-                    ) : logo
-                )}
-                {!collapsed && (
-                    <Tooltip title={brandingQuery.data?.name} placement="right">
-                        <div className={clsx('font-bold text-lg transition duration-100 ease-in-out truncate max-w-[160px]')}>
-                            {brandingQuery.data?.name}
-                        </div>
-                    </Tooltip>
-                )}
-            </div>
-        </Spin>
+                            <Badge dot>{logo}</Badge>
+                        </button>
+                    </Popover>
+                ) : logo
+            )}
+            {!collapsed && (
+                <Tooltip title={brandingQuery.data?.name} placement="right">
+                    <div className={clsx('font-bold text-lg transition duration-100 ease-in-out truncate max-w-[160px]')}>
+                        {brandingQuery.data?.name}
+                    </div>
+                </Tooltip>
+            )}
+        </div>
     );
 };
 

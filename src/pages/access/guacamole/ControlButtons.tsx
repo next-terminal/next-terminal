@@ -2,6 +2,7 @@
 import React from 'react';
 import {Dropdown, FloatButton, type MenuProps} from 'antd';
 import {
+    AimOutlined,
     CopyOutlined,
     ExpandOutlined,
     FolderOutlined,
@@ -17,6 +18,8 @@ interface Props {
     onOpenFS: () => void;
     onShare: () => void;
     onClipboard: () => void;
+    remoteCursorVisible?: boolean;
+    onToggleRemoteCursor: () => void;
     onFull: () => void;
     onSendKeys: (keys: string[]) => void;
 }
@@ -32,9 +35,9 @@ const comboMenu: MenuProps['items'] = [
     // …other combos
 ];
 
-const ControlButtons: React.FC<Props> = ({hasFileSystem, onOpenFS, onShare, onClipboard, onFull, onSendKeys}) => {
+const ControlButtons: React.FC<Props> = ({remoteCursorVisible, onToggleRemoteCursor, hasFileSystem, onOpenFS, onShare, onClipboard, onFull, onSendKeys}) => {
     const {t} = useTranslation();
-    const [open, setOpen] = React.useState(false);
+    const cursorAction = t(remoteCursorVisible ? 'access.hide_remote_cursor' : 'access.show_remote_cursor');
 
     const handleMenuClick = (e: any) => {
         const keys = e.key.split('+');
@@ -42,8 +45,7 @@ const ControlButtons: React.FC<Props> = ({hasFileSystem, onOpenFS, onShare, onCl
     };
 
     return (
-        <FloatButton.Group shape="circle" open={open} trigger="click" icon={<ToolOutlined/>}
-                           onClick={() => setOpen(!open)}>
+        <FloatButton.Group shape="circle" trigger="click" icon={<ToolOutlined/>}>
             {hasFileSystem &&
                 <FloatButton icon={<FolderOutlined/>} tooltip={t('assets.filesystem')} onClick={onOpenFS}/>}
             <FloatButton icon={<ShareAltOutlined/>} tooltip={t('access.session.share.action')} onClick={onShare}/>
@@ -51,6 +53,13 @@ const ControlButtons: React.FC<Props> = ({hasFileSystem, onOpenFS, onShare, onCl
             <Dropdown menu={{items: comboMenu, onClick: handleMenuClick}} trigger={['click']} placement="bottomLeft">
                 <FloatButton icon={<WindowsOutlined/>} tooltip={t('access.combination_key')}/>
             </Dropdown>
+            {remoteCursorVisible !== undefined && (
+                <FloatButton icon={<AimOutlined/>}
+                             type={remoteCursorVisible ? 'primary' : 'default'}
+                             tooltip={cursorAction}
+                             aria-label={cursorAction}
+                             onClick={onToggleRemoteCursor}/>
+            )}
             <FloatButton icon={<ExpandOutlined/>} tooltip={t('access.toggle_full_screen')} onClick={onFull}/>
         </FloatButton.Group>
     );

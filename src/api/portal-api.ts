@@ -3,6 +3,7 @@ import { Strategy } from "@/api/strategy-api";
 import requests from "./core/requests";
 
 export interface SessionAttrs {
+    'remote-cursor'?: 'show' | 'hide';
     'restricted-shell'?: boolean;
     'sftp-directory-follow'?: boolean;
     backspaceMode?: string;

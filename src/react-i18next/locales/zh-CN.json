@@ -1245,6 +1245,8 @@
     },
     "clipboard": "剪贴板",
     "combination_key": "发送组合键",
+    "show_remote_cursor": "显示远端鼠标指针",
+    "hide_remote_cursor": "隐藏远端鼠标指针",
     "toggle_full_screen": "切换全屏",
     "required_auth": "连接认证",
     "search": "搜索",
@@ -1497,6 +1499,7 @@
     "mfa_authing": "正在认证...",
     "mfa_auth_failed": "认证失败",
     "mfa_change_way": "切换认证方式",
+    "otp_session_changed": "此账号已在其他会话绑定 OTP，请重新登录。",
     "otp_required": "请先绑定 OTP 验证器，再继续操作。",
     "no_mfa_title": "请先设置认证方式",
     "no_mfa_subtitle": "当前没有可用的二次验证方式。你可以启用 OTP 或通行密钥，也可以在个人资料中绑定邮箱或手机号；邮件和短信服务需由管理员配置。",
@@ -2604,6 +2607,7 @@
     "rdp": {
       "setting": "RDP",
       "enable": {
+        "remote_cursor": "显示远端鼠标指针（Web）",
         "wallpaper": "启用壁纸",
         "theming": "启用主题",
         "font_smoothing": "启用字体平滑",

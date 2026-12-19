@@ -1,15 +1,17 @@
 import {Spin} from "antd";
 import {useTranslation} from "react-i18next";
 
-const Landing = () => {
+const Landing = ({fullPage = false}: {fullPage?: boolean}) => {
     const {t} = useTranslation();
     return (
-        <div className="flex h-full min-h-64 items-center justify-center">
-            <Spin description={t('general.loading_detail')}>
-                <div style={{width: 800}}></div>
-            </Spin>
+        <div
+            role="status"
+            aria-label={t('general.loading_detail')}
+            className={fullPage ? 'grid min-h-dvh place-items-center' : 'grid h-full min-h-64 place-items-center'}
+        >
+            <Spin delay={200}/>
         </div>
-    )
+    );
 };
 
 export default Landing;

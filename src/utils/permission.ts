@@ -1,26 +1,14 @@
-import {global} from './global'
-import {AccountInfo} from "@/api/account-api";
+import type {AccountInfo} from "@/api/account-api";
+import {currentUserKey, queryClient} from "@/query-client";
 
 export function clearCurrentUser() {
-    global.user = null;
-}
-
-export function setCurrentUser(user: AccountInfo) {
-    global.user = user
+    queryClient.removeQueries({queryKey: currentUserKey});
 }
 
 export function getCurrentUser() {
-    return global.user;
+    return queryClient.getQueryData<AccountInfo>(currentUserKey);
 }
 
 export function hasMenu(...items: string[]) {
-    // return true
-    let menus = getCurrentUser()?.menus || [];
-    let filtered = menus.map(item => item.key);
-    for (const item of items) {
-        if (filtered.includes(item)) {
-            return true;
-        }
-    }
-    return false;
+    return getCurrentUser()?.menus?.some(menu => items.includes(menu.key)) ?? false;
 }

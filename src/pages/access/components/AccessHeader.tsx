@@ -1,8 +1,8 @@
+import {useBranding} from "@/hook/use-branding";
 import {Tooltip} from 'antd';
 import {Palette, PanelLeftCloseIcon, PanelLeftOpenIcon, Settings, TerminalIcon} from 'lucide-react';
 import brandingApi from '@/api/branding-api';
 import {useTranslation} from 'react-i18next';
-import {useQuery} from '@tanstack/react-query';
 import {Separator} from '@/components/ui/separator';
 
 interface AccessHeaderProps {
@@ -27,10 +27,7 @@ const AccessHeader = ({
     const {t} = useTranslation();
 
     // 查询品牌信息
-    const brandingQuery = useQuery({
-        queryKey: ['branding'],
-        queryFn: brandingApi.getBranding,
-    });
+    const brandingQuery = useBranding();
 
     const iconButtonClassName = 'flex h-7 w-7 items-center justify-center rounded-md text-white/80 transition-colors hover:bg-white/10 hover:text-white';
 

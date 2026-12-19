@@ -1,6 +1,4 @@
-import requests, {baseUrl} from "./core/requests";
-import {setCurrentUser} from "@/utils/permission";
-import eventEmitter from "@/api/core/event-emitter";
+import requests, {baseUrl, type RequestOptions} from "./core/requests";
 import {browserDownload} from "@/utils/utils";
 import type {startAuthentication, startRegistration} from "@simplewebauthn/browser";
 
@@ -158,6 +156,7 @@ export type ChangeAccountInfo = {
 }
 
 export type AccountInfo = {
+    requiredAction?: 'none' | 'bind-totp' | 'change-password' | 'reauthenticate';
     mailVerificationEnabled: boolean;
     smsVerificationEnabled: boolean;
     mail: string;
@@ -273,20 +272,8 @@ class AccountApi {
         return data as LoginStatusResult;
     }
 
-    getUserInfo = async () => {
-        let data = await requests.get(`/${this.group}/info`) as AccountInfo;
-        setCurrentUser(data);
-        if (data.forceTotpEnabled && !data.enabledTotp) {
-            eventEmitter.emit("API:NEED_ENABLE_OPT");
-            return data;
-        }
-
-        if (data.needChangePassword) {
-            eventEmitter.emit("API:NEED_CHANGE_PASSWORD");
-            return data;
-        }
-        // eventEmitter.emit("API:CHANGE_LANG", data.language)
-        return data;
+    getUserInfo = async (options?: RequestOptions) => {
+        return requests.get<AccountInfo>(`/${this.group}/info`, options);
     }
 
     getAccessTokens = async () => {

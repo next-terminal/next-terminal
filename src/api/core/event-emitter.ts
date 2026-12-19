@@ -1,7 +1,7 @@
 const eventNames = [
     "NETWORK:UN_CONNECT",
     "UI:LOADING",
-    "API:UN_AUTH", "API:VALIDATE_ERROR", "API:NEED_ENABLE_OPT", "API:NEED_CHANGE_PASSWORD",
+    "API:REDIRECT", "API:VALIDATE_ERROR",
     "WS:MESSAGE",
 ];
 type EventNames = (typeof eventNames)[number];

@@ -1245,6 +1245,8 @@
     },
     "clipboard": "剪貼簿",
     "combination_key": "傳送組合鍵",
+    "show_remote_cursor": "顯示遠端滑鼠游標",
+    "hide_remote_cursor": "隱藏遠端滑鼠游標",
     "toggle_full_screen": "切換全螢幕",
     "required_auth": "連線驗證",
     "search": "搜尋",
@@ -1497,6 +1499,7 @@
     "mfa_authing": "正在認證...",
     "mfa_auth_failed": "認證失敗",
     "mfa_change_way": "切換驗證方式",
+    "otp_session_changed": "此帳號已在其他工作階段綁定 OTP，請重新登入。",
     "otp_required": "請先綁定 OTP 驗證器，再繼續操作。",
     "no_mfa_title": "請先設定驗證方式",
     "no_mfa_subtitle": "目前沒有可用的二次驗證方式。你可以啟用 OTP 或通行密鑰，也可以在個人資料中綁定電子郵件或手機號碼；郵件和簡訊服務需由管理員設定。",
@@ -2483,6 +2486,7 @@
     "rdp": {
       "setting": "RDP",
       "enable": {
+        "remote_cursor": "顯示遠端滑鼠游標（Web）",
         "wallpaper": "啟用桌布",
         "theming": "啟用主題",
         "font_smoothing": "啟用字體平滑",

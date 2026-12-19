@@ -46,6 +46,7 @@ const AccessGuacamole = ({assetId, standalone = false, active: activeProp}: Prop
     let [tunnelState, setTunnelState] = useState<number>();
 
     let [session, setSession] = useState<ExportSession>();
+    const [remoteCursorVisible, setRemoteCursorVisible] = useState(true);
     const sessionMutation = useAccessSessionMutation({type: 'asset', assetId});
     const accessRequireMFAMutation = useMutation({mutationFn: () => portalApi.getAccessRequireMFA()});
     const [modals, setModals] = useState({sharer: false, fs: false, clipboard: false});
@@ -139,8 +140,11 @@ const AccessGuacamole = ({assetId, standalone = false, active: activeProp}: Prop
                 handleClipboardReceived(stream, mimetype);
             },
         });
+        const hideRemoteCursor = session.protocol === 'rdp' && session.attrs?.['remote-cursor'] === 'hide';
+        setRemoteCursorVisible(!hideRemoteCursor);
         runtime.connect({
             url: `${baseWebSocketUrl()}/access/graphics`,
+            hideRemoteCursor,
             fixedSize: session.width > 0 && session.height > 0,
             remoteResize: true,
             params: (size) => qs.stringify({
@@ -236,6 +240,13 @@ const AccessGuacamole = ({assetId, standalone = false, active: activeProp}: Prop
             <ControlButtons
                 sessionId={session?.id}
                 hasFileSystem={session?.fileSystem}
+                remoteCursorVisible={session?.protocol === 'rdp' ? remoteCursorVisible : undefined}
+                onToggleRemoteCursor={() => {
+                    const visible = !remoteCursorVisible;
+                    runtimeRef.current?.setRemoteCursorVisible(visible);
+                    setRemoteCursorVisible(visible);
+                    runtimeRef.current?.focus();
+                }}
                 onOpenFS={() => {
                     setModals({
                         ...modals,

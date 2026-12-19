@@ -1245,6 +1245,8 @@
     },
     "clipboard": "クリップボード",
     "combination_key": "キーの組み合わせを送信",
+    "show_remote_cursor": "リモートカーソルを表示",
+    "hide_remote_cursor": "リモートカーソルを非表示",
     "toggle_full_screen": "全画面切替",
     "required_auth": "接続時の認証",
     "search": "検索",
@@ -1497,6 +1499,7 @@
     "mfa_authing": "認証中...",
     "mfa_auth_failed": "認証に失敗しました",
     "mfa_change_way": "別の認証方式を使う",
+    "otp_session_changed": "別のセッションで OTP が設定されました。再度ログインしてください。",
     "otp_required": "続行するには OTP 認証アプリを登録してください。",
     "no_mfa_title": "認証方式を設定してください",
     "no_mfa_subtitle": "利用可能な追加認証方法がありません。OTP またはパスキーを有効にするか、プロフィールでメールや電話番号を登録してください。メールと SMS サービスは管理者による設定が必要です。",
@@ -2483,6 +2486,7 @@
     "rdp": {
       "setting": "RDP",
       "enable": {
+        "remote_cursor": "リモートカーソルを表示（Web）",
         "wallpaper": "壁紙を有効化",
         "theming": "テーマを有効化",
         "font_smoothing": "フォントのアンチエイリアスを有効化",

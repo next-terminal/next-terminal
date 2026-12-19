@@ -6,7 +6,7 @@ import {useMobile} from "@/hook/use-mobile";
 import {cn} from "@/lib/utils";
 import FacadeCompactSearch from "@/pages/facade/components/FacadeCompactSearch";
 import SnippetUserModal from "@/pages/facade/SnippetUserModal";
-import {getCurrentUser} from "@/utils/permission";
+import {useCurrentUser} from "@/hook/use-current-user";
 import {useMutation, useQuery} from "@tanstack/react-query";
 import {Plus} from "lucide-react";
 import {App, Button, Popconfirm, Space, Tag} from "antd";
@@ -22,7 +22,7 @@ const SnippetUserPage = () => {
     let [open, setOpen] = useState<boolean>(false);
     let [selectedRowKey, setSelectedRowKey] = useState<string>();
     const [keyword, setKeyword] = useState<string>('');
-    const currentUser = getCurrentUser();
+    const {data: currentUser} = useCurrentUser();
 
     const {message} = App.useApp();
 

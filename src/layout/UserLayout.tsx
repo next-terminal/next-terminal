@@ -1,62 +1,17 @@
-import {Suspense, useEffect} from 'react';
+import {Suspense} from 'react';
 import {Outlet} from "react-router-dom";
-import {App as AntdApp, ConfigProvider, Modal} from "antd";
+import {App as AntdApp, ConfigProvider} from "antd";
 import Landing from "../components/Landing";
 import {StyleProvider} from '@ant-design/cssinjs';
 import FooterComponent from "@/layout/FooterComponent";
 import UserHeader from "@/layout/UserHeader";
-import eventEmitter from "@/api/core/event-emitter";
-import {debounce} from "@/utils/debounce";
 import {translateI18nToAntdLocale} from "@/helper/lang";
-import {useTranslation} from "react-i18next";
 import i18n from "i18next";
 import {useNTTheme} from "@/hook/use-theme";
 
 const UserLayout = () => {
 
-    let {t} = useTranslation();
     const [ntTheme] = useNTTheme();
-
-    let [modal, contextHolder] = Modal.useModal();
-
-    useEffect(() => {
-        let needEnableOPT = debounce(() => {
-            let mustAt = '/x-info?activeKey=otp';
-            let href = window.location.href;
-            if (!href.includes(mustAt)) {
-                modal.warning({
-                    title: t('general.tips'),
-                    content: t('account.otp_required'),
-                    onOk: () => {
-                        window.location.href = mustAt;
-                    }
-                })
-            }
-        }, 500);
-
-        eventEmitter.on("API:NEED_ENABLE_OPT", needEnableOPT);
-
-        let needChangePassword = debounce(() => {
-            let mustAt = '/x-info?activeKey=change-password';
-            let href = window.location.href;
-            if (!href.includes(mustAt)) {
-                modal.warning({
-                    title: t('general.tips'),
-                    content: t('general.password_expired'),
-                    onOk: () => {
-                        window.location.href = mustAt;
-                    }
-                })
-            }
-        }, 500);
-
-        eventEmitter.on("API:NEED_CHANGE_PASSWORD", needChangePassword);
-
-        return () => {
-            eventEmitter.off("API:NEED_ENABLE_OPT", needEnableOPT);
-            eventEmitter.off("API:NEED_CHANGE_PASSWORD", needChangePassword);
-        };
-    }, [modal, t]);
 
     return (
         <StyleProvider hashPriority="high">
@@ -86,7 +41,6 @@ const UserLayout = () => {
                         <FooterComponent/>
                     </div>
 
-                    {contextHolder}
                 </AntdApp>
             </ConfigProvider>
         </StyleProvider>

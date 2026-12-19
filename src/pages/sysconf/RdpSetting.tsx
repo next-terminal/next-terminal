@@ -18,6 +18,7 @@ const RdpSetting = ({
   useFormRequest(form, ['settings', 'rdp'], get);
   return <div>
             <Form form={form} layout="vertical" onFinish={set}>
+                {renderSwitchItem('rdp-remote-cursor-enabled', t('settings.rdp.enable.remote_cursor'))}
                 {renderSwitchItem('enable-wallpaper', t('settings.rdp.enable.wallpaper'))}
                 {renderSwitchItem('enable-theming', t("settings.rdp.enable.theming"))}
                 {renderSwitchItem('enable-font-smoothing', t("settings.rdp.enable.font_smoothing"))}

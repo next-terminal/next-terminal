@@ -1,3 +1,4 @@
+import {useCurrentUser} from "@/hook/use-current-user";
 import {useNavigate} from 'react-router-dom';
 import {apiAccessSettingUrl, canAccessAPISettings} from '@/utils/api-access';
 import {useState} from 'react';
@@ -17,7 +18,7 @@ const AccessToken = () => {
     const [createdToken, setCreatedToken] = useState<AccessTokenCreateResult | null>(null);
     const [createModalOpen, setCreateModalOpen] = useState(false);
 
-    const infoQuery = useQuery({queryKey: ['info'], queryFn: accountApi.getUserInfo});
+    const infoQuery = useCurrentUser();
     const apiKeyAccessEnabled = infoQuery.data?.apiKeyAccessEnabled === true;
 
     let tokenQuery = useQuery({

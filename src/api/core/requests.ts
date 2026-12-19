@@ -31,7 +31,7 @@ const redirectToAccessDenied = (errorCode: number) => {
     window.location.replace(`${target.pathname}${target.search}`);
 };
 
-export type ApiErrorMode = 'global' | 'local' | 'silent';
+export type ApiErrorMode = 'global' | 'local' | 'silent' | 'redirect-only';
 
 export interface RequestOptions {
     errorMode?: ApiErrorMode;
@@ -87,7 +87,7 @@ const normalizeError = (error: unknown): ApiError => {
 };
 
 const handleCrossPageError = (error: ApiError, errorMode: ApiErrorMode): boolean => {
-    if (errorMode !== 'global') {
+    if (errorMode !== 'global' && errorMode !== 'redirect-only') {
         return false;
     }
     if (error.status === 418) {
@@ -95,7 +95,7 @@ const handleCrossPageError = (error: ApiError, errorMode: ApiErrorMode): boolean
         return true;
     }
     if (error.status === 401) {
-        eventEmitter.emit("API:UN_AUTH");
+        eventEmitter.emit("API:REDIRECT", "/login");
         return true;
     }
     if (isAccessControlError(error)) {

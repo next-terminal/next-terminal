@@ -20,6 +20,7 @@ interface GuacamoleRuntimeOptions extends GuacamoleRuntimeStatusHandlers {
 interface GuacamoleConnectOptions {
     url: string;
     params: (size: {width: number; height: number}) => string;
+    hideRemoteCursor?: boolean;
     fixedSize?: boolean;
     remoteResize?: boolean;
 }
@@ -119,6 +120,9 @@ export class GuacamoleRuntime {
         this.displayContainer.replaceChildren();
         const display = client.getDisplay();
         const element = display.getElement();
+        if (options.hideRemoteCursor) {
+            this.setRemoteCursorVisible(false);
+        }
         this.displayContainer.appendChild(element);
         display.onresize = () => this.scheduleResize();
 
@@ -129,6 +133,14 @@ export class GuacamoleRuntime {
         client.connect(options.params(this.getSize()));
         this.scheduleResize();
         return client;
+    }
+
+    setRemoteCursorVisible(visible: boolean) {
+        // Guacamole 收到 mouse 指令时可能重新挂载光标图层，保留图层上的显示设置。
+        const cursor = this.client?.getDisplay().getCursorLayer().getElement();
+        if (cursor) {
+            cursor.style.display = visible ? '' : 'none';
+        }
     }
 
     resize() {

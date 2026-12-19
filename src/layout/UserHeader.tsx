@@ -1,8 +1,9 @@
+import {useCurrentUser} from "@/hook/use-current-user";
+import {useBranding} from "@/hook/use-branding";
 import {useState} from 'react';
 import {Link, useLocation, useNavigate} from "react-router-dom";
-import {useQuery} from "@tanstack/react-query";
 import brandingApi from "@/api/branding-api";
-import {Drawer, Dropdown, Menu, Select, Spin} from "antd";
+import {Drawer, Dropdown, Menu, Select} from "antd";
 import accountApi from "@/api/account-api";
 import {
     BookOpenIcon,
@@ -35,16 +36,10 @@ const UserHeader = () => {
 
     const [mobileMenuVisible, setMobileMenuVisible] = useState(false);
 
-    let brandingQuery = useQuery({
-        queryKey: ['branding'],
-        queryFn: brandingApi.getBranding,
-    });
+    let brandingQuery = useBranding();
 
 
-    let infoQuery = useQuery({
-        queryKey: ['info'],
-        queryFn: accountApi.getUserInfo
-    });
+    let infoQuery = useCurrentUser();
 
 
     const logout = async () => {
@@ -136,20 +131,18 @@ const UserHeader = () => {
                         </div>
                     )}
 
-                    <Spin spinning={brandingQuery.isLoading}>
-                        <Link to={'/x-asset'}>
-                            <div className={'flex-none flex gap-2 items-center'}>
-                                {
-                                    brandingQuery.data ?
-                                        <img src={brandingApi.getLogo()} alt='logo' className={'w-8 h-8 rounded-md'}/> :
-                                        undefined
-                                }
-                                <div className={'font-bold text-base text-white'}>
-                                    {brandingQuery.data?.name}
-                                </div>
+                    <Link to={'/x-asset'}>
+                        <div className={'flex-none flex gap-2 items-center'}>
+                            {
+                                brandingQuery.data ?
+                                    <img src={brandingApi.getLogo()} alt='logo' className={'w-8 h-8 rounded-md'}/> :
+                                    undefined
+                            }
+                            <div className={'font-bold text-base text-white'}>
+                                {brandingQuery.data?.name}
                             </div>
-                        </Link>
-                    </Spin>
+                        </div>
+                    </Link>
 
 
                     <div className={'grow h-full'}>
@@ -246,22 +239,20 @@ const UserHeader = () => {
                 <div className={'flex flex-col h-full'}>
                     {/* Logo 区域 */}
                     <div className={'flex-none'}>
-                        <Spin spinning={brandingQuery.isLoading}>
-                            <Link to={'/x-asset'} onClick={() => setMobileMenuVisible(false)}>
-                                <div className={'flex items-center gap-2 justify-center h-[60px]'}>
-                                    {brandingQuery.data && (
-                                        <img
-                                            src={brandingApi.getLogo()}
-                                            alt='logo'
-                                            className={'h-8 w-8 rounded'}
-                                        />
-                                    )}
-                                    <div className={'font-bold text-lg'}>
-                                        {brandingQuery.data?.name}
-                                    </div>
+                        <Link to={'/x-asset'} onClick={() => setMobileMenuVisible(false)}>
+                            <div className={'flex items-center gap-2 justify-center h-[60px]'}>
+                                {brandingQuery.data && (
+                                    <img
+                                        src={brandingApi.getLogo()}
+                                        alt='logo'
+                                        className={'h-8 w-8 rounded'}
+                                    />
+                                )}
+                                <div className={'font-bold text-lg'}>
+                                    {brandingQuery.data?.name}
                                 </div>
-                            </Link>
-                        </Spin>
+                            </div>
+                        </Link>
                     </div>
 
                     {/* 菜单区域 */}

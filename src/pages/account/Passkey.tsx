@@ -1,3 +1,4 @@
+import {useCurrentUser} from "@/hook/use-current-user";
 import {useState} from 'react';
 import {useMutation, useQuery} from "@tanstack/react-query";
 import accountApi, {WebauthnCredential} from "@/api/account-api";
@@ -19,10 +20,7 @@ const Passkey = () => {
     let [deleteTarget, setDeleteTarget] = useState<WebauthnCredential>();
     let {message, modal} = App.useApp();
 
-    const infoQuery = useQuery({
-        queryKey: ['info'],
-        queryFn: accountApi.getUserInfo,
-    });
+    const infoQuery = useCurrentUser();
 
     let webauthnCredentialsQuery = useQuery({
         queryKey: ['getWebauthnCredentials'],

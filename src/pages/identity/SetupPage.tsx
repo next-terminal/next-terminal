@@ -1,6 +1,6 @@
+import {useBranding} from "@/hook/use-branding";
 import {getLocalizedErrorMessage} from "@/api/core/api-error";
 import userApi from "@/api/user-api";
-import brandingApi from "@/api/branding-api";
 import {StyleProvider} from "@ant-design/cssinjs";
 import {LockOutlined, UserOutlined} from "@ant-design/icons";
 import {useMutation, useQuery} from "@tanstack/react-query";
@@ -15,7 +15,7 @@ type SetupFields = {
 
 const SetupPage = () => {
     const {t} = useTranslation();
-    const branding = useQuery({queryKey: ['branding'], queryFn: brandingApi.getBranding});
+    const branding = useBranding();
     const setupStatus = useQuery({
         queryKey: ['setup-status'],
         queryFn: userApi.getSetupStatus,

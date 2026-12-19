@@ -1,3 +1,4 @@
+import {useCurrentUser} from "@/hook/use-current-user";
 import {useReleaseFeatures} from "@/config/release-features";
 import {App, Button, Card, Col, Descriptions, Form, Input, Radio, Row, Space, Spin, Typography} from "antd";
 import dayjs from "dayjs";
@@ -11,7 +12,6 @@ import {useMobile} from "@/hook/use-mobile";
 import propertyApi from "@/api/property-api";
 import {AimOutlined, ExportOutlined} from "@ant-design/icons";
 import MultiFactorAuthentication from "@/pages/account/MultiFactorAuthentication";
-import accountApi from "@/api/account-api";
 
 const {Text} = Typography;
 const licenseDomainKey = 'license-domain';
@@ -60,10 +60,7 @@ const LicenseSetting = () => {
         },
     });
 
-    const infoQuery = useQuery({
-        queryKey: ['info'],
-        queryFn: accountApi.getUserInfo,
-    });
+    const infoQuery = useCurrentUser();
 
     const saveBindingValues = async (values: any, securityToken?: string) => {
         let bindingType = values[bindingTypeKey] || 'machine';

@@ -50,7 +50,7 @@ class LicenseApi {
     }
 
     getSimpleLicense = async () => {
-        let data = await requests.get(`/license`, {errorMode: 'global'});
+        let data = await requests.get(`/license`, {errorMode: 'redirect-only'});
         return new SimpleLicense(data.type, data.oem, data.source);
     }
 

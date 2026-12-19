@@ -1,3 +1,5 @@
+import {currentUserKey} from "@/query-client";
+import {useCurrentUser} from "@/hook/use-current-user";
 import {useState} from 'react';
 import {message, Tabs} from "antd";
 import LogSetting from "./LogSetting";
@@ -6,8 +8,7 @@ import {useSearchParams} from "react-router-dom";
 import propertyApi from "../../api/property-api";
 import {useTranslation} from "react-i18next";
 import VerificationServiceSetting from "./VerificationServiceSetting";
-import accountApi from "@/api/account-api";
-import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {useMutation, useQueryClient} from "@tanstack/react-query";
 
 import SystemSetting from "@/pages/sysconf/SystemSetting";
 import {useMobile} from "@/hook/use-mobile";
@@ -50,17 +51,13 @@ const SettingPage = () => {
     let [mfaOpen, setMfaOpen] = useState(false);
     let [pendingSet, setPendingSet] = useState<PendingSet | null>(null);
 
-    const infoQuery = useQuery({
-        queryKey: ['info'],
-        queryFn: accountApi.getUserInfo,
-    });
+    const infoQuery = useCurrentUser();
 
     const setMutation = useMutation({
         mutationFn: ({values, securityToken}: SetPropertiesPayload) => propertyApi.set(values, securityToken),
         onSuccess: () => {
             messageApi.success(t('general.success'));
-            queryClient.invalidateQueries({queryKey: ['info']});
-            queryClient.invalidateQueries({queryKey: ['infoQuery']});
+            queryClient.invalidateQueries({queryKey: currentUserKey});
             queryClient.invalidateQueries({queryKey: ['form-request', 'api-key-access']});
         },
     });

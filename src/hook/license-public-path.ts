@@ -1,15 +1,17 @@
 // 无需许可证信息的登录、错误展示和授权流程页面。
 // 授权流程的业务接口仍按各自规则校验登录状态。
-const PUBLIC_PATHS = [
-    '/login',
-    '/setup',
-    '/access-denied',
-    '/wechat-work/callback',
-    '/oidc/callback',
-    '/oidc/server/consent',
-    '/oauth/consent',
-    '/asset-authorization',
-];
+export const publicPaths = {
+    login: '/login',
+    setup: '/setup',
+    accessDenied: '/access-denied',
+    wechatCallback: '/wechat-work/callback',
+    oidcCallback: '/oidc/callback',
+    oidcConsent: '/oidc/server/consent',
+    oauthConsent: '/oauth/consent',
+    assetAuthorization: '/asset-authorization',
+} as const;
+
+const PUBLIC_PATHS = Object.values(publicPaths);
 
 export const isLicensePublicPath = (pathname: string, search: string) => {
     if (PUBLIC_PATHS.some(path => pathname === path || pathname.startsWith(`${path}/`))) {

@@ -1,10 +1,9 @@
+import {useBranding} from "@/hook/use-branding";
 import {Link} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
-import {useQuery} from '@tanstack/react-query';
 import type {MenuProps} from 'antd';
 import {BugOutlined, ApiOutlined} from '@ant-design/icons';
 import {LaptopIcon, LogOutIcon, UserIcon} from 'lucide-react';
-import brandingApi from '@/api/branding-api.ts';
 import accountApi from '@/api/account-api.ts';
 import {baseUrl} from '@/api/core/requests.ts';
 
@@ -15,10 +14,7 @@ import {baseUrl} from '@/api/core/requests.ts';
 export function useUserDropdownMenu() {
     const {t} = useTranslation();
 
-    const brandingQuery = useQuery({
-        queryKey: ['branding'],
-        queryFn: brandingApi.getBranding,
-    });
+    const brandingQuery = useBranding();
 
     const dropMenus: MenuProps['items'] = [
         {

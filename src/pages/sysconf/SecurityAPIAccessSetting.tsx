@@ -1,6 +1,5 @@
+import {useCurrentUser} from "@/hook/use-current-user";
 import {Button, Form, Switch} from 'antd';
-import {useQuery} from '@tanstack/react-query';
-import accountApi from '@/api/account-api';
 import {canAccessAPISettings} from '@/utils/api-access';
 import {useTranslation} from 'react-i18next';
 import {useFormRequest} from '@/hook/use-antd-form-query';
@@ -8,7 +7,7 @@ import {SettingProps} from './SettingPage';
 
 const SecurityAPIAccessSetting = ({get, set}: SettingProps) => {
     const {t} = useTranslation();
-    const infoQuery = useQuery({queryKey: ['info'], queryFn: accountApi.getUserInfo});
+    const infoQuery = useCurrentUser();
     const canEdit = canAccessAPISettings(infoQuery.data, 'PUT');
     const [form] = Form.useForm();
     const query = useFormRequest(form, ['form-request', 'api-key-access'], get);

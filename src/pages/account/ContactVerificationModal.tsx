@@ -1,3 +1,4 @@
+import {currentUserKey} from "@/query-client";
 import {useEffect, useRef, useState} from 'react';
 import {Alert, App, Button, Form, Input, Modal, Space} from 'antd';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
@@ -45,8 +46,7 @@ const ContactVerificationModal = ({channel, info, onClose}: {channel: DeliveryCh
         onSuccess: async () => {
             message.success(t('general.success'));
             await Promise.all([
-                queryClient.invalidateQueries({queryKey: ['info']}),
-                queryClient.invalidateQueries({queryKey: ['infoQuery']}),
+                queryClient.invalidateQueries({queryKey: currentUserKey}),
                 queryClient.invalidateQueries({queryKey: ['securityTokenSupportTypes']}),
             ]);
             sessionStorage.removeItem('securityToken');

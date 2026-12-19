@@ -1,7 +1,6 @@
-import {useQuery} from "@tanstack/react-query";
+import {useCurrentUser} from "@/hook/use-current-user";
 import {Button, Spin, Typography} from "antd";
 import {useTranslation} from "react-i18next";
-import accountApi from "../../api/account-api";
 import OTPBinding from "./OTPBinding";
 import OTPUnBinding from "./OTPUnBinding";
 
@@ -9,13 +8,10 @@ const {Title, Paragraph} = Typography;
 
 const OTP = () => {
     const {t} = useTranslation();
-    const infoQuery = useQuery({
-        queryKey: ['info'],
-        queryFn: accountApi.getUserInfo,
-    });
+    const infoQuery = useCurrentUser();
 
-    const refetch = () => {
-        void infoQuery.refetch();
+    const refetch = async () => {
+        await infoQuery.refetch();
     };
 
     const renderContent = () => {

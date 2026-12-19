@@ -1,5 +1,5 @@
+import {useCurrentUser} from "@/hook/use-current-user";
 import { baseUrl } from "@/api/core/requests";
-import accountApi from "@/api/account-api";
 import fileSystemApi,{ FileInfo } from "@/api/filesystem-api";
 import { Strategy } from "@/api/strategy-api";
 import PromptModal from "@/components/PromptModal";
@@ -10,7 +10,6 @@ import { useFileEditor } from "@/pages/access/hooks/use-file-editor";
 import UploadTaskDrawer from "@/pages/access/upload/UploadTaskDrawer";
 import {useUploadManager} from "@/pages/access/upload/UploadManagerProvider";
 import strings from "@/utils/strings";
-import {getCurrentUser} from "@/utils/permission";
 import { browserDownload,isMobileByMediaQuery,renderSize } from "@/utils/utils";
 import { EyeInvisibleOutlined,EyeOutlined,ReloadOutlined,SyncOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
@@ -209,19 +208,14 @@ const FileSystemPage = forwardRef<FileSystem, Props>(({
     const [fileTableScrollY, setFileTableScrollY] = useState(240);
 
     const {manager: uploadManager, tasks: uploadTasks} = useUploadManager();
-    const accountInfoQuery = useQuery({
-        queryKey: ['infoQuery'],
-        queryFn: accountApi.getUserInfo,
-        enabled: open && !getCurrentUser(),
-        staleTime: 5 * 60 * 1000,
-    });
+    const accountInfoQuery = useCurrentUser(open);
     const [fileTransmitterOpen, setFileTransmitterOpen] = useState(false);
     const filesystemUploadTasks = uploadTasks.filter(task => task.fsId === fsId);
     const activeUploadCount = filesystemUploadTasks.filter(task =>
         task.status === 'queued' || task.status === 'retrying' || task.status === 'initializing' || task.status === 'uploading' || task.status === 'transmitting'
     ).length;
     const uploading = activeUploadCount > 0;
-    const uploadAccountReady = Boolean(getCurrentUser());
+    const uploadAccountReady = Boolean(accountInfoQuery.data);
 
     useEffect(() => {
         if (accountInfoQuery.data) {
@@ -785,7 +779,11 @@ const FileSystemPage = forwardRef<FileSystem, Props>(({
                                             if (!license.hasPremiumFeatures()) {
                                                 return
                                             }
-                                            dirUploadRef.current?.click();
+                                            const input = dirUploadRef.current;
+                                            if (input) {
+                                                input.webkitdirectory = true;
+                                                input.click();
+                                            }
                                         }}/>
                                     }
                                     <input type="file"
@@ -796,7 +794,6 @@ const FileSystemPage = forwardRef<FileSystem, Props>(({
                                                handleUploadDir(files, fsId);
                                                e.target.value = '';
                                            }}
-                                           webkitdirectory=""
                                            multiple
                                     />
                                 </Tooltip>

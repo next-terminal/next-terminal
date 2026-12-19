@@ -1,6 +1,8 @@
+import {currentUserKey} from "@/query-client";
+import {useCurrentUser} from "@/hook/use-current-user";
 import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {Alert, App, Button, Descriptions, Form, Input, Select, Space, Spin, Tag, Typography} from 'antd';
 import accountApi, {ChangeAccountInfo, DeliveryChannel} from '@/api/account-api';
 import times from '@/components/time/times';
@@ -26,17 +28,14 @@ const ChangeInfo = () => {
     const [contactChannel, setContactChannel] = useState<DeliveryChannel>();
     const [editing, setEditing] = useState(false);
     const queryClient = useQueryClient();
-    const infoQuery = useQuery({queryKey: ['info'], queryFn: accountApi.getUserInfo});
+    const infoQuery = useCurrentUser();
     const info = infoQuery.data;
     const mutation = useMutation({
         mutationFn: accountApi.changeInfo,
         onSuccess: async () => {
             setEditing(false);
             message.success(t('general.success'));
-            await Promise.all([
-                queryClient.invalidateQueries({queryKey: ['info']}),
-                queryClient.invalidateQueries({queryKey: ['infoQuery']}),
-            ]);
+            await queryClient.invalidateQueries({queryKey: currentUserKey});
         },
     });
     const beginEdit = () => {

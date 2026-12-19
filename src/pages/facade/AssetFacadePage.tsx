@@ -324,7 +324,7 @@ const AssetFacadePage = () => {
                 {/* 资产列表 */}
                 <div>
                     {queryAssets.isLoading ? (
-                        <div className={'grid 2xl:grid-cols-5 lg:grid-cols-4 lg:gap-6 grid-cols-1 gap-2'}>
+                        <div className={'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'}>
                             <FacadeCardSkeleton count={8}/>
                         </div>
                     ) : filteredAssets.length === 0 ? (

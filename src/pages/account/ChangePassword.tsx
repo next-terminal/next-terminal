@@ -3,7 +3,7 @@ import {App, Button, Form, Input, Typography, type FormItemProps} from "antd";
 import accountApi from "../../api/account-api";
 import {useTranslation} from "react-i18next";
 import {useQuery} from "@tanstack/react-query";
-import {getCurrentUser} from "@/utils/permission";
+import {useCurrentUser} from "@/hook/use-current-user";
 import {EyeInvisibleOutlined, EyeTwoTone} from '@ant-design/icons';
 
 const {Title} = Typography;
@@ -17,7 +17,7 @@ const ChangePassword = () => {
     let [newPassword2, setNewPassword2] = useState('');
     let [newPasswordStatus, setNewPasswordStatus] = useState<ValidateStatus>();
     let [error, setError] = useState<string>('');
-    const currentUser = getCurrentUser();
+    const {data: currentUser} = useCurrentUser();
 
     let passwordPolicyQuery = useQuery({
         queryKey: ['get-password-policy'],
@@ -53,8 +53,7 @@ const ChangePassword = () => {
                 return t('settings.security.password.too_simple', {count: policy.minCharacterType});
             }
         }
-        let user = getCurrentUser();
-        if (policy.mustNotContainUsername && user && newPassword.includes(user.username)) {
+        if (policy.mustNotContainUsername && currentUser && newPassword.includes(currentUser.username)) {
             return t('settings.security.password.cannot_contain_username');
         }
 
@@ -97,7 +96,7 @@ const ChangePassword = () => {
     const changePassword = async (values: any) => {
         await accountApi.changePassword(values);
         message.success(t('general.success'));
-        window.location.href = '/'
+        window.location.replace('/login')
     }
 
     return (
